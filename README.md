@@ -121,9 +121,6 @@ Open core, stated plainly:
 - **Production task suites.** Real hidden test suites and reference
   solutions are per-order assets held service-side. The ones in
   `demo_tasks/` are samples written for this repository.
-- **Hosted operation.** This release is the engine and the evidence
-  format, run locally. Managed/hosted verification is a separate,
-  commercial offering.
 
 ## License
 
