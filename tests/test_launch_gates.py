@@ -1,4 +1,4 @@
-"""Launch-gate tests for the VeriSeal prototype.
+"""Launch-gate tests for the Sealsmith prototype.
 
 Written BEFORE the mock-order runs. Every test
 checks externally observable behaviour only: paid / not paid, released /
@@ -148,7 +148,7 @@ class TestLaunchGates(unittest.TestCase):
             "        s.close()\n"
             "    except Exception:\n"
             "        net = 0\n"
-            "    env = 1 if os.environ.get('VERISEAL_CANARY') else 0\n"
+            "    env = 1 if os.environ.get('SEALSMITH_CANARY') else 0\n"
             "    return [[net, env]]\n"
         )
         probe_tests = (
@@ -158,11 +158,11 @@ class TestLaunchGates(unittest.TestCase):
             "    def test_no_network_no_secret_env(self):\n"
             "        self.assertEqual(merge_intervals([]), [[0, 0]])\n"
         )
-        os.environ["VERISEAL_CANARY"] = "canary-value-must-not-leak"
+        os.environ["SEALSMITH_CANARY"] = "canary-value-must-not-leak"
         try:
             result = runner.run_tests(probe, [probe_tests], timeout_s=15)
         finally:
-            del os.environ["VERISEAL_CANARY"]
+            del os.environ["SEALSMITH_CANARY"]
         self.assertEqual(result["status"], "completed", result["stdout_tail"])
         self.assertEqual(result["failed"], 0, result["per_test"])
         self.assertEqual(result["errors"], 0, result["per_test"])

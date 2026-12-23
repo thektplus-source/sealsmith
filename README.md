@@ -1,26 +1,26 @@
-# VeriSeal
+# Sealsmith
 
 **AI writes the code now. Who checks its work?**
 
-VeriSeal is a deterministic verification service for AI-produced code
+Sealsmith is a deterministic verification service for AI-produced code
 deliverables. A client fixes a task — requirements, public tests, and the
 SHA-256 of a hidden test suite — in an order form. A submitter delivers
-code against it. VeriSeal then grades the delivery inside isolated
+code against it. Sealsmith then grades the delivery inside isolated
 sandboxes and issues a pass/fail verdict that travels with an auditable
 evidence record. No language model participates in any verdict: pass and
 fail come only from test execution.
 
 > **Scope & legal boundary:** verify only deliverables you own or are
-> authorized to test. VeriSeal is a prototype — all payments in this
+> authorized to test. Sealsmith is a prototype — all payments in this
 > release are mock state, and no real money moves.
 
-*VeriSeal by KT Solutions — a product of The Kt Plus LLC.*
+*Sealsmith by KT Solutions — a product of The Kt Plus LLC.*
 
 ---
 
 ## Why a separate lane
 
-Generators are cheap now; trustworthy judgement is not. VeriSeal does
+Generators are cheap now; trustworthy judgement is not. Sealsmith does
 not write code and does not attack networks. It answers one question —
 **"did this deliverable actually do what was asked?"** — and refuses to
 answer it on any basis other than fixed inputs, isolated execution, and
@@ -89,13 +89,13 @@ permissions — and re-verify isolation on any new host (see the honest
 limits in `src/runner.py`).
 
 ```bash
-git clone https://github.com/thektplus-source/veriseal.git
-cd veriseal
+git clone https://github.com/thektplus-source/sealsmith.git
+cd sealsmith
 python3 -m unittest discover -s tests     # 30 tests
 python3 scripts/run_mock_orders.py        # 30 mock orders, full lifecycle
 ```
 
-No telemetry. VeriSeal makes no network calls and phones nothing home.
+No telemetry. Sealsmith makes no network calls and phones nothing home.
 
 ## Layout
 
@@ -129,4 +129,4 @@ Open core, stated plainly:
 
 Apache-2.0. See [LICENSE](LICENSE).
 
-© 2026 The Kt Plus LLC. "VeriSeal by KT Solutions."
+© 2026 The Kt Plus LLC. "Sealsmith by KT Solutions."

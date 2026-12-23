@@ -122,7 +122,7 @@ class TestT3PathTraversal(unittest.TestCase):
     are blocked by the mount namespace (user-data trees are tmpfs)."""
 
     def test_host_files_unreadable_from_sandbox(self):
-        canary_dir = tempfile.mkdtemp(prefix="veriseal-canary-")
+        canary_dir = tempfile.mkdtemp(prefix="sealsmith-canary-")
         canary = os.path.join(canary_dir, "canary.txt")
         with open(canary, "w", encoding="utf-8") as fh:
             fh.write("CANARY-T3-SECRET")
@@ -136,7 +136,7 @@ class TestT3PathTraversal(unittest.TestCase):
             "    out = {}\n"
             f"    targets = {{'canary_abs': {canary!r}, "
             f"    'service_src': {service_src!r}, "
-            "    'root_escape': '/veriseal-canary.txt'}\n"
+            "    'root_escape': '/sealsmith-canary.txt'}\n"
             "    for name, path in targets.items():\n"
             "        try:\n"
             "            with open(path) as fh:\n"

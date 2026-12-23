@@ -111,7 +111,7 @@ def _sandbox_cmd(
         "unshare", "-n", "--",
         "bwrap",
         "--unshare-pid", "--unshare-ipc", "--unshare-uts",
-        "--hostname", "veriseal-sandbox",
+        "--hostname", "sealsmith-sandbox",
         "--bind", "/", "/",
     ]
     for tree in _HIDDEN_TREES:
@@ -190,7 +190,7 @@ def run_tests(
     started = time.monotonic()
     expected_ids = _expected_test_ids(test_codes)
 
-    jobroot = tempfile.mkdtemp(prefix="veriseal-job-")
+    jobroot = tempfile.mkdtemp(prefix="sealsmith-job-")
     worker_job = os.path.join(jobroot, "worker_job")
     driver_job = os.path.join(jobroot, "driver_job")
     sockdir = os.path.join(jobroot, "sock")

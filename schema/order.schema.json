@@ -92,6 +92,6 @@
     "dispute_window_s",
     "mock_price_usd"
   ],
-  "title": "VeriSeal — Verification Order Form (v0 prototype)",
+  "title": "Sealsmith — Verification Order Form (v0 prototype)",
   "type": "object"
 }

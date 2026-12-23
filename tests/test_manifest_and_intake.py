@@ -80,7 +80,7 @@ class TestVerdictManifest(unittest.TestCase):
 
         manifest = order.verdict_manifest
         self.assertIsNotNone(manifest)
-        self.assertEqual(manifest["schema"], "veriseal.verdict-manifest/1")
+        self.assertEqual(manifest["schema"], "sealsmith.verdict-manifest/1")
         self.assertEqual(manifest["verdict"], "pass")
         self.assertEqual(
             manifest["inputs_fixed"]["submission_sha256"],

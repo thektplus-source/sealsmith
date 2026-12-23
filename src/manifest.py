@@ -16,7 +16,7 @@ from __future__ import annotations
 
 import hashlib
 
-MANIFEST_SCHEMA = "veriseal.verdict-manifest/1"
+MANIFEST_SCHEMA = "sealsmith.verdict-manifest/1"
 
 # Stated plainly on every manifest so a reader never over-trusts a verdict.
 LIMITATIONS = [
