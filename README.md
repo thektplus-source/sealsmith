@@ -1,0 +1,132 @@
+# VeriSeal
+
+**AI writes the code now. Who checks its work?**
+
+VeriSeal is a deterministic verification service for AI-produced code
+deliverables. A client fixes a task — requirements, public tests, and the
+SHA-256 of a hidden test suite — in an order form. A submitter delivers
+code against it. VeriSeal then grades the delivery inside isolated
+sandboxes and issues a pass/fail verdict that travels with an auditable
+evidence record. No language model participates in any verdict: pass and
+fail come only from test execution.
+
+> **Scope & legal boundary:** verify only deliverables you own or are
+> authorized to test. VeriSeal is a prototype — all payments in this
+> release are mock state, and no real money moves.
+
+*VeriSeal by KT Solutions — a product of The Kt Plus LLC.*
+
+---
+
+## Why a separate lane
+
+Generators are cheap now; trustworthy judgement is not. VeriSeal does
+not write code and does not attack networks. It answers one question —
+**"did this deliverable actually do what was asked?"** — and refuses to
+answer it on any basis other than fixed inputs, isolated execution, and
+a written evidence trail.
+
+## How a verification works
+
+1. **Fail-closed intake.** The order form is validated before anything
+   runs: required fields, a well-formed hidden-suite hash, positive
+   time/runtime windows. A self-contradictory order is refused at the
+   door — never silently repaired, never discovered mid-flight.
+2. **The reference must pass first.** An order is accepted only if the
+   client's own reference solution passes the public tests in the
+   sandbox. An order nobody can pass is not an order.
+3. **Sealed delivery.** The submission is sealed in a vault. It is
+   released to the client only after a PASS survives the dispute
+   window; on FAIL the key is destroyed and the deliverable stays
+   sealed forever.
+4. **Two-sandbox execution.** The submission and the test collector
+   never share a process. Sandbox A imports *only* the submission and
+   answers function calls over a unix socket; it never sees the tests.
+   Sandbox B owns the tests and never imports the submission — calls
+   cross the boundary through an RPC proxy. Both run under bubblewrap:
+   a read-only bind of the host rootfs (system files stay readable;
+   user-data trees are hidden), an isolated network namespace with no
+   interfaces (no network access), a fresh `/proc` for each sandbox's
+   own pid namespace, non-root uid, `prlimit` CPU/memory/file/process
+   caps.
+5. **Double-run determinism.** Every verification executes the runner
+   twice. If the two runs disagree on any per-test status or count, the
+   verdict is FAIL and the run is flagged `nondeterministic` — a flaky
+   deliverable does not get lucky.
+6. **Masked feedback.** The submitter sees per-test `{id, status}` and
+   nothing else: no expected values, no tracebacks, no captured output.
+   (Per-test ids do include test names — hidden-suite test names are
+   treated as non-secret; the values they check never leave the
+   sandbox.) Verification runs are hard-capped per order, so the
+   feedback channel cannot be used as an oracle against the hidden
+   suite.
+7. **Evidence manifest.** Every verdict writes a service-side manifest:
+   hashes of the fixed inputs, both run summaries, the determinism
+   result, coverage, run-cap usage, and the stated limitations of the
+   method. A verdict you cannot audit is an opinion; this one carries
+   its receipts.
+8. **Dispute window before payout.** Payout is blocked while the
+   dispute window is open or a dispute is live, happens at most once
+   per order, and a dispute is settled by deterministic re-verification
+   — not by argument.
+
+## Measured on this code (premises stated)
+
+Numbers below are from running this exact repository — not projections.
+
+| Check | Result | Premises |
+|---|---|---|
+| Test suite | **30/30 passing** | `python3 -m unittest discover -s tests` on a Linux VM (bubblewrap available), 2026-12-23 |
+| Mock order run | **30 orders, 0 misjudged** | 3 demo tasks × 10 scripted scenarios (correct, slow-correct, empty, comment-only, plausible garbage, hardcoded-to-public-tests, partial, syntax error, infinite loop, network cheat). Expected PAID only for the two correct scenarios. Average verification wall time 3.1 s/order on the same VM, double-run included. Reproduce: `python3 scripts/run_mock_orders.py` |
+| Field check | **1 real open-source project checked in 235 s** | Engagement record (not reproducible from this tree): on 2026-12-23 this verifier was run against one real open-source project (name withheld) as a pre-release check. Engagement result: *conditional pass* — the per-check verdicts and the gating conditions are recorded in the evidence manifest. Single engagement, code-task scope; not a benchmark. |
+
+## Quick start
+
+Requirements: Python 3.12, `bubblewrap`, and util-linux tools
+(`unshare`, `setpriv`, `prlimit`) on Linux. The runner drops privileges
+inside the sandbox, so run it as root or with the equivalent namespace
+permissions — and re-verify isolation on any new host (see the honest
+limits in `src/runner.py`).
+
+```bash
+git clone https://github.com/thektplus-source/veriseal.git
+cd veriseal
+python3 -m unittest discover -s tests     # 30 tests
+python3 scripts/run_mock_orders.py        # 30 mock orders, full lifecycle
+```
+
+No telemetry. VeriSeal makes no network calls and phones nothing home.
+
+## Layout
+
+```
+src/          the service: orders (mock lifecycle), vault, runner
+              (two-sandbox isolation), verifier, verdict manifest
+tasks/        three sample tasks: spec + public tests
+demo_tasks/   sample hidden suites + reference solutions (demo only —
+              production suites are held service-side, never shipped)
+tests/        launch gates, adversarial hardening (T1–T7), manifest &
+              intake tests
+schema/       the order form as JSON Schema
+scripts/      the 30-order mock run
+```
+
+## What is not in this release
+
+Open core, stated plainly:
+
+- **The production vault.** `src/vault.py` here is the interface plus a
+  reference implementation. The production AES-256-GCM vault is
+  proprietary.
+- **Production task suites.** Real hidden test suites and reference
+  solutions are per-order assets held service-side. The ones in
+  `demo_tasks/` are samples written for this repository.
+- **Hosted operation.** This release is the engine and the evidence
+  format, run locally. Managed/hosted verification is a separate,
+  commercial offering.
+
+## License
+
+Apache-2.0. See [LICENSE](LICENSE).
+
+© 2026 The Kt Plus LLC. "VeriSeal by KT Solutions."

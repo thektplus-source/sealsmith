@@ -1,0 +1,296 @@
+"""Isolated runner — executes untrusted submission code against tests.
+
+Architecture (hardened after adversarial review):
+
+  Two separate bubblewrap sandboxes per run, so the submission and the
+  test collector never share a process, a mount namespace, or a pid
+  namespace:
+
+    sandbox A "worker"  — imports ONLY the submission module and answers
+                          function calls over a unix socket. It never
+                          sees the tests or the expected values.
+    sandbox B "driver"  — owns the test files and a result collector.
+                          It never imports the submission; an RPC proxy
+                          module named ``submission`` forwards each call
+                          into sandbox A.
+
+  Each sandbox: bubblewrap with read-only rootfs, tmpfs over every
+  user-data tree (/home, /root, /tmp, /opt, /srv, /mnt, /media, /var),
+  a private network namespace with no interfaces (`unshare -n`), a
+  fresh pid/ipc/uts namespace, a minimal scrubbed environment, and a
+  privilege drop to uid/gid 65534 (nobody) via setpriv. prlimit applies
+  RLIMIT_CPU / RLIMIT_AS / RLIMIT_FSIZE / RLIMIT_NOFILE / RLIMIT_NPROC —
+  NPROC is enforced now that the code no longer runs as uid 0.
+
+  Result integrity: the parent computes the expected set of test IDs by
+  AST-parsing the test sources (no execution) and accepts a run only if
+  the driver reports exactly that set. Anything else is "crashed".
+
+  Feedback masking: results carry per-test {id, status} only — no
+  tracebacks, no assertion text, no captured output — so hidden-test
+  expected values cannot leak through failure feedback.
+
+Honest limits (still true after this hardening):
+  * System files under /usr, /etc, /lib stay world-readable (read-only)
+    — they are public system data, not secrets. All user data is hidden.
+  * RLIMIT_NPROC is a per-real-uid budget shared by both sandboxes
+    (both run as uid 65534); it caps a fork bomb at the configured
+    count instead of isolating per-sandbox counts. No cgroup limits.
+  * No seccomp filter yet. The worker and driver are separate bwrap
+    invocations orchestrated by the parent, not a microVM.
+  * The call contract is JSON: test arguments and submission return
+    values must be JSON-serializable (the fixtures are).
+  * Test discovery covers direct unittest.TestCase subclasses (the
+    expected-ID set is derived by parsing). Suites built on inherited
+    test classes or the load_tests protocol are rejected as "crashed"
+    — fail-closed, never silently under-counted.
+  * Isolation depends on this host: root (for setpriv), `unshare`,
+    `bwrap`, `prlimit` must exist. Re-verify on any other host.
+"""
+
+from __future__ import annotations
+
+import ast
+import json
+import os
+import shutil
+import signal
+import subprocess
+import tempfile
+import time
+
+_SRC_DIR = os.path.dirname(os.path.abspath(__file__))
+_WORKER_SRC = os.path.join(_SRC_DIR, "_worker.py")
+_DRIVER_SRC = os.path.join(_SRC_DIR, "_driver.py")
+
+_SANDBOX_UID = 65534
+_MINIMAL_ENV = (("PATH", "/usr/local/bin:/usr/bin:/bin"), ("LANG", "C.UTF-8"))
+_HIDDEN_TREES = ("/home", "/root", "/tmp", "/opt", "/srv", "/mnt", "/media", "/var")
+_NPROC = 64
+_FSIZE_MB = 10
+
+
+def _expected_test_ids(test_codes: list[str]) -> set[str]:
+    """Test IDs the driver must report, derived by parsing (never
+    executing) the test sources. ID shape matches unittest's test.id()
+    for modules loaded as tests_<i>."""
+    ids: set[str] = set()
+    for i, code in enumerate(test_codes):
+        try:
+            tree = ast.parse(code)
+        except SyntaxError:
+            # Unparseable test source contributes no expected IDs; the
+            # driver will surface it as an import error downstream.
+            continue
+        for node in tree.body:
+            if not isinstance(node, ast.ClassDef):
+                continue
+            is_testcase = any(
+                (isinstance(b, ast.Name) and b.id == "TestCase")
+                or (isinstance(b, ast.Attribute) and b.attr == "TestCase")
+                for b in node.bases
+            )
+            if not is_testcase:
+                continue
+            for item in node.body:
+                if isinstance(item, (ast.FunctionDef, ast.AsyncFunctionDef)) and item.name.startswith("test"):
+                    ids.add(f"tests_{i}.{node.name}.{item.name}")
+    return ids
+
+
+def _sandbox_cmd(
+    jobdir: str,
+    sockdir: str,
+    script_name: str,
+    script_args: list[str],
+    *,
+    cpu_s: int,
+    memory_mb: int,
+) -> list[str]:
+    cmd = [
+        "unshare", "-n", "--",
+        "bwrap",
+        "--unshare-pid", "--unshare-ipc", "--unshare-uts",
+        "--hostname", "veriseal-sandbox",
+        "--bind", "/", "/",
+    ]
+    for tree in _HIDDEN_TREES:
+        if os.path.isdir(tree):
+            cmd += ["--tmpfs", tree]
+    cmd += [
+        # Fresh procfs for the new pid namespace. Without this, the
+        # host /proc stays visible through the root bind and sandbox A
+        # could read sandbox B's files via /proc/<pid>/root — leaking
+        # the hidden tests. (Found by external review, 2026-12-23;
+        # covered by test T8 in tests/test_hardening.py.)
+        "--proc", "/proc",
+        "--dev", "/dev",
+        "--dir", "/job", "--bind", jobdir, "/job",
+        "--dir", "/sock", "--bind", sockdir, "/sock",
+        "--remount-ro", "/",
+        "--chdir", "/job",
+        "--clearenv",
+    ]
+    for key, value in _MINIMAL_ENV:
+        cmd += ["--setenv", key, value]
+    cmd += [
+        "--setenv", "PYTHONDONTWRITEBYTECODE", "1",
+        "--setenv", "HOME", "/job",
+        "--setenv", "TMPDIR", "/job",
+        "--die-with-parent", "--new-session",
+        "--",
+        "setpriv", "--reuid", str(_SANDBOX_UID), "--regid", str(_SANDBOX_UID),
+        "--clear-groups",
+        "prlimit",
+        f"--nproc={_NPROC}:{_NPROC}",
+        f"--cpu={cpu_s}:{cpu_s + 1}",
+        f"--as={memory_mb * 1024 * 1024}:{memory_mb * 1024 * 1024}",
+        f"--fsize={_FSIZE_MB * 1024 * 1024}:{_FSIZE_MB * 1024 * 1024}",
+        "--nofile=64:64",
+        "--", "python3", "-I", "-B", f"/job/{script_name}", *script_args,
+    ]
+    return cmd
+
+
+def _kill_group(proc: subprocess.Popen) -> None:
+    try:
+        os.killpg(proc.pid, signal.SIGKILL)
+    except (ProcessLookupError, PermissionError):
+        pass
+    try:
+        proc.wait(timeout=5)
+    except subprocess.TimeoutExpired:
+        pass
+
+
+def _crashed(wall: float, note: str) -> dict:
+    return {
+        "status": "crashed",
+        "tests_run": 0, "passed": 0, "failed": 0, "errors": 0,
+        "per_test": [], "import_error": False,
+        "wall_s": wall, "stdout_tail": "",
+        "crash_note": note,
+    }
+
+
+def run_tests(
+    submission_code: str,
+    test_codes: list[str],
+    *,
+    timeout_s: float = 10.0,
+    memory_mb: int = 512,
+    cpu_s: int = 8,
+) -> dict:
+    """Run `test_codes` (unittest sources) against `submission_code`.
+
+    Returns a dict: status completed|timeout|crashed, tests_run, passed,
+    failed, errors, per_test ([{id, status}] only), import_error (bool),
+    wall_s, stdout_tail (always empty — output is never fed back).
+    """
+    started = time.monotonic()
+    expected_ids = _expected_test_ids(test_codes)
+
+    jobroot = tempfile.mkdtemp(prefix="veriseal-job-")
+    worker_job = os.path.join(jobroot, "worker_job")
+    driver_job = os.path.join(jobroot, "driver_job")
+    sockdir = os.path.join(jobroot, "sock")
+    for d in (worker_job, driver_job):
+        os.mkdir(d)
+        os.chmod(d, 0o755)
+    os.mkdir(sockdir)
+    os.chmod(sockdir, 0o777)
+    sock_path = os.path.join(sockdir, "sock")
+
+    def _put(directory: str, name: str, content: str) -> None:
+        path = os.path.join(directory, name)
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(content)
+        os.chmod(path, 0o644)
+
+    _put(worker_job, "submission.py", submission_code)
+    shutil.copyfile(_WORKER_SRC, os.path.join(worker_job, "_worker.py"))
+    os.chmod(os.path.join(worker_job, "_worker.py"), 0o644)
+    test_args = []
+    for i, code in enumerate(test_codes):
+        _put(driver_job, f"tests_{i}.py", code)
+        test_args.append(f"/job/tests_{i}.py")
+    shutil.copyfile(_DRIVER_SRC, os.path.join(driver_job, "_driver.py"))
+    os.chmod(os.path.join(driver_job, "_driver.py"), 0o644)
+
+    worker_err = open(os.path.join(jobroot, "worker.stderr"), "wb")
+    driver_out = open(os.path.join(jobroot, "driver.stdout"), "wb")
+    driver_err = open(os.path.join(jobroot, "driver.stderr"), "wb")
+    worker = None
+    driver = None
+    try:
+        worker = subprocess.Popen(
+            _sandbox_cmd(worker_job, sockdir, "_worker.py",
+                         ["/sock/sock", "/job/submission.py"],
+                         cpu_s=cpu_s, memory_mb=memory_mb),
+            stdout=subprocess.DEVNULL, stderr=worker_err,
+            start_new_session=True,
+        )
+        # The worker creates the socket before importing the submission,
+        # so its appearance only proves the sandbox started.
+        deadline = started + min(timeout_s, 30.0)
+        while not os.path.exists(sock_path):
+            if worker.poll() is not None:
+                return _crashed(time.monotonic() - started, "worker sandbox exited before listen")
+            if time.monotonic() > deadline:
+                return _crashed(time.monotonic() - started, "worker socket never appeared")
+            time.sleep(0.02)
+
+        driver = subprocess.Popen(
+            _sandbox_cmd(driver_job, sockdir, "_driver.py",
+                         ["/sock/sock", *test_args],
+                         cpu_s=cpu_s + 10, memory_mb=memory_mb),
+            stdout=driver_out, stderr=driver_err,
+            start_new_session=True,
+        )
+        try:
+            driver.wait(timeout=timeout_s)
+        except subprocess.TimeoutExpired:
+            return {
+                "status": "timeout",
+                "tests_run": 0, "passed": 0, "failed": 0, "errors": 0,
+                "per_test": [], "import_error": False,
+                "wall_s": time.monotonic() - started, "stdout_tail": "",
+            }
+        wall = time.monotonic() - started
+        driver_out.flush()
+        with open(driver_out.name, "r", encoding="utf-8", errors="replace") as fh:
+            lines = [ln for ln in fh.read().splitlines() if ln.strip()]
+        if driver.returncode != 0 or not lines:
+            return _crashed(wall, f"driver exited rc={driver.returncode}")
+        try:
+            result = json.loads(lines[-1])
+        except json.JSONDecodeError:
+            return _crashed(wall, "driver output was not JSON")
+        result["wall_s"] = wall
+        result["stdout_tail"] = ""
+        if result.get("import_error"):
+            # The submission itself failed to import in sandbox A; the
+            # driver legitimately ran zero tests. This is a completed
+            # (failed) verification, not a runner crash.
+            result["status"] = "completed"
+            return result
+        got_ids = {t["id"] for t in result.get("per_test", [])}
+        if (
+            result.get("aborted")
+            or got_ids != expected_ids
+            or result.get("tests_run") != len(expected_ids)
+        ):
+            crashed = _crashed(wall, "driver result did not match the expected test set")
+            crashed["per_test"] = result.get("per_test", [])
+            crashed["import_error"] = bool(result.get("import_error"))
+            return crashed
+        result["status"] = "completed"
+        return result
+    finally:
+        if driver is not None and driver.poll() is None:
+            _kill_group(driver)
+        if worker is not None and worker.poll() is None:
+            _kill_group(worker)
+        for fh in (worker_err, driver_out, driver_err):
+            fh.close()
+        shutil.rmtree(jobroot, ignore_errors=True)

@@ -1,0 +1,97 @@
+{
+  "$id": "https://thektsolution.com/schemas/verification-order.schema.json",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "Order form for one verifiable code task. Every field below is fixed when the order is created; after that, neither the client nor the submitter can change it.",
+  "properties": {
+    "dispute_window_s": {
+      "description": "Window (seconds) after a provisional verdict during which a dispute may be filed. No payout happens before this window closes.",
+      "exclusiveMinimum": 0,
+      "type": "number"
+    },
+    "entry_point": {
+      "description": "Name of the function the tests call in the submitted code (e.g. merge_intervals).",
+      "type": "string"
+    },
+    "hidden_tests_sha256": {
+      "description": "Only the SHA-256 hash of the hidden test suite is pinned in the order. The hidden suite itself is delivered to the service over a separate channel and is never disclosed to the submitter.",
+      "pattern": "^[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "mock_price_usd": {
+      "description": "Mock-stage amount notation only. No real payment takes place.",
+      "minimum": 0,
+      "type": "number"
+    },
+    "public_tests": {
+      "description": "Full public test code (unittest format). Disclosed to the submitter in full.",
+      "type": "string"
+    },
+    "requirements": {
+      "description": "Full requirements text. The function/module spec, fixed as natural language plus input/output examples.",
+      "type": "string"
+    },
+    "runtime": {
+      "additionalProperties": false,
+      "properties": {
+        "language": {
+          "enum": [
+            "python"
+          ],
+          "type": "string"
+        },
+        "memory_mb": {
+          "minimum": 64,
+          "type": "integer"
+        },
+        "timeout_s": {
+          "exclusiveMinimum": 0,
+          "type": "number"
+        },
+        "version": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "language",
+        "version",
+        "timeout_s",
+        "memory_mb"
+      ],
+      "type": "object",
+      "description": "Runtime limits for the isolated verification runs."
+    },
+    "submit_window_s": {
+      "description": "Window (seconds) after escrow during which the submitter may deliver.",
+      "exclusiveMinimum": 0,
+      "type": "number"
+    },
+    "task_id": {
+      "description": "Task kind identifier. The first product accepts only code tasks that can be judged by automated tests.",
+      "type": "string"
+    },
+    "title": {
+      "type": "string"
+    },
+    "verify_allowance_s": {
+      "description": "Time (seconds) allowed for verification. Included in the expiry calculation.",
+      "exclusiveMinimum": 0,
+      "type": "number"
+    }
+  },
+  "required": [
+    "task_id",
+    "title",
+    "requirements",
+    "entry_point",
+    "public_tests",
+    "hidden_tests_sha256",
+    "runtime",
+    "submit_window_s",
+    "verify_allowance_s",
+    "dispute_window_s",
+    "mock_price_usd"
+  ],
+  "title": "VeriSeal — Verification Order Form (v0 prototype)",
+  "type": "object"
+}
