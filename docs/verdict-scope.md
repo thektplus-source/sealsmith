@@ -81,4 +81,4 @@ The new thing needs a new verification.
 
 ---
 
-*Sealsmith by KT Solutions — a product of The Kt Plus LLC.*
+*Sealsmith by The KT Solution — a product of The Kt Plus LLC.*
