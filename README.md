@@ -14,7 +14,9 @@ fail come only from test execution.
 > authorized to test. Sealsmith is a prototype — all payments in this
 > release are mock state, and no real money moves.
 
-*Sealsmith by KT Solutions — a product of The Kt Plus LLC.*
+*Sealsmith by The KT Solution — a product of The Kt Plus LLC.*
+
+**External test round is open.** Start with [TESTING.md](TESTING.md) — how to register, submit, and read a verdict.
 
 ---
 
@@ -148,4 +150,4 @@ Open core, stated plainly:
 
 Apache-2.0. See [LICENSE](LICENSE).
 
-© 2026 The Kt Plus LLC. "Sealsmith by KT Solutions."
+© 2026 The Kt Plus LLC. "Sealsmith by The KT Solution."
