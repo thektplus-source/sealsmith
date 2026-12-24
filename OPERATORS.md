@@ -47,4 +47,4 @@ verdicts are returned: [TESTING.md](TESTING.md).
 
 ---
 
-*Sealsmith by KT Solutions — a product of The Kt Plus LLC.*
+*Sealsmith by The KT Solution — a product of The Kt Plus LLC.*
