@@ -36,8 +36,11 @@ Honest limits (still true after this hardening):
   * RLIMIT_NPROC is a per-real-uid budget shared by both sandboxes
     (both run as uid 65534); it caps a fork bomb at the configured
     count instead of isolating per-sandbox counts. No cgroup limits.
-  * No seccomp filter yet. The worker and driver are separate bwrap
-    invocations orchestrated by the parent, not a microVM.
+  * A default-allow seccomp filter with a deny list (cross-process
+    memory access, mount/namespace manipulation, module loading,
+    keyrings, io_uring, personality, …) is applied to both sandboxes
+    when libseccomp is present on the host; it is not a microVM, and
+    the sandboxes still share the host kernel.
   * The call contract is JSON: test arguments and submission return
     values must be JSON-serializable (the fixtures are).
   * Test discovery covers direct unittest.TestCase subclasses (the
@@ -68,6 +71,114 @@ _MINIMAL_ENV = (("PATH", "/usr/local/bin:/usr/bin:/bin"), ("LANG", "C.UTF-8"))
 _HIDDEN_TREES = ("/home", "/root", "/tmp", "/opt", "/srv", "/mnt", "/media", "/var")
 _NPROC = 64
 _FSIZE_MB = 10
+
+
+# -- seccomp ---------------------------------------------------------------
+# A default-allow seccomp filter with a deny list (flatpak-style):
+# syscalls the payload never needs that are classic escape / kernel-
+# attack surface — cross-process memory access, mount and namespace
+# manipulation, module loading, keyrings, io_uring, personality. A
+# denied call returns EPERM rather than killing the process, so a stray
+# library probe degrades to a visible error instead of a silent death.
+# The BPF program is generated once per parent process via libseccomp
+# and handed to bwrap as an fd (`--seccomp`). If libseccomp is missing
+# on the host, the runner proceeds without this extra filter (every
+# other isolation layer is unchanged); seccomp_state() reports which
+# mode is in effect, and the regression tests require "active" before
+# they probe the filter.
+_SECCOMP_DENY = (
+    "ptrace", "process_vm_readv", "process_vm_writev", "pidfd_getfd",
+    "mount", "umount2", "pivot_root", "chroot", "unshare", "setns",
+    "move_mount", "open_tree", "fsopen", "fsconfig", "fsmount", "mount_setattr",
+    "init_module", "finit_module", "delete_module", "create_module",
+    "kexec_load", "kexec_file_load", "reboot",
+    "bpf", "perf_event_open", "userfaultfd",
+    "io_uring_setup", "io_uring_enter", "io_uring_register",
+    "add_key", "keyctl", "request_key",
+    "open_by_handle_at", "name_to_handle_at",
+    "swapon", "swapoff", "acct", "syslog",
+    "settimeofday", "adjtimex", "clock_settime", "clock_adjtime",
+    "personality",
+)
+_SCMP_ACT_ALLOW = 0x7FFF0000
+_SCMP_ACT_ERRNO_EPERM = 0x00050000 | 1
+
+_seccomp_bpf: bytes | None = None
+_seccomp_state: str | None = None
+
+
+def _seccomp_bpf_bytes() -> bytes | None:
+    """Generate the deny-list BPF program once (via libseccomp) and
+    cache the raw bytes, or None if libseccomp is unavailable here."""
+    global _seccomp_bpf, _seccomp_state
+    if _seccomp_state is not None:
+        return _seccomp_bpf
+    _seccomp_state = "unavailable"
+    try:
+        import ctypes
+
+        lib = ctypes.CDLL("libseccomp.so.2")
+        lib.seccomp_init.restype = ctypes.c_void_p
+        lib.seccomp_init.argtypes = [ctypes.c_uint32]
+        lib.seccomp_syscall_resolve_name.restype = ctypes.c_int
+        lib.seccomp_syscall_resolve_name.argtypes = [ctypes.c_char_p]
+        lib.seccomp_rule_add.restype = ctypes.c_int
+        lib.seccomp_rule_add.argtypes = [
+            ctypes.c_void_p, ctypes.c_uint32, ctypes.c_int, ctypes.c_uint,
+        ]
+        lib.seccomp_export_bpf.restype = ctypes.c_int
+        lib.seccomp_export_bpf.argtypes = [ctypes.c_void_p, ctypes.c_int]
+        lib.seccomp_release.argtypes = [ctypes.c_void_p]
+
+        ctx = lib.seccomp_init(_SCMP_ACT_ALLOW)
+        if not ctx:
+            return None
+        fd = os.memfd_create("sealsmith-seccomp-build", 0)
+        try:
+            for name in _SECCOMP_DENY:
+                nr = lib.seccomp_syscall_resolve_name(name.encode("ascii"))
+                if nr < 0:
+                    continue  # syscall does not exist on this arch/kernel
+                if lib.seccomp_rule_add(ctx, _SCMP_ACT_ERRNO_EPERM, nr, 0) != 0:
+                    return None
+            if lib.seccomp_export_bpf(ctx, fd) != 0:
+                return None
+            os.lseek(fd, 0, os.SEEK_SET)
+            chunks = []
+            while True:
+                chunk = os.read(fd, 65536)
+                if not chunk:
+                    break
+                chunks.append(chunk)
+            _seccomp_bpf = b"".join(chunks)
+        finally:
+            os.close(fd)
+            lib.seccomp_release(ctx)
+    except Exception:
+        return None
+    _seccomp_state = "active"
+    return _seccomp_bpf
+
+
+def _fresh_seccomp_fd() -> int | None:
+    """A NEW memfd holding the BPF program, offset at 0. Each sandbox
+    needs its own fd: bwrap reads the program from the fd it inherits,
+    and fds inherited by two children share one file offset — the
+    second bwrap would read from EOF and reject the empty program."""
+    bpf = _seccomp_bpf_bytes()
+    if bpf is None:
+        return None
+    fd = os.memfd_create("sealsmith-seccomp", 0)
+    os.write(fd, bpf)
+    os.lseek(fd, 0, os.SEEK_SET)
+    return fd
+
+
+def seccomp_state() -> str:
+    """"active" when the deny-list filter is being applied to sandboxes,
+    "unavailable" when libseccomp is missing on this host."""
+    _seccomp_bpf_bytes()
+    return _seccomp_state or "unavailable"
 
 
 def _expected_test_ids(test_codes: list[str]) -> set[str]:
@@ -106,6 +217,7 @@ def _sandbox_cmd(
     *,
     cpu_s: int,
     memory_mb: int,
+    seccomp_fd: int | None = None,
 ) -> list[str]:
     cmd = [
         "unshare", "-n", "--",
@@ -133,6 +245,8 @@ def _sandbox_cmd(
     ]
     for key, value in _MINIMAL_ENV:
         cmd += ["--setenv", key, value]
+    if seccomp_fd is not None:
+        cmd += ["--seccomp", str(seccomp_fd)]
     cmd += [
         "--setenv", "PYTHONDONTWRITEBYTECODE", "1",
         "--setenv", "HOME", "/job",
@@ -189,6 +303,8 @@ def run_tests(
     """
     started = time.monotonic()
     expected_ids = _expected_test_ids(test_codes)
+    sfd_worker = _fresh_seccomp_fd()
+    sfd_driver = _fresh_seccomp_fd()
 
     jobroot = tempfile.mkdtemp(prefix="sealsmith-job-")
     worker_job = os.path.join(jobroot, "worker_job")
@@ -226,10 +342,13 @@ def run_tests(
         worker = subprocess.Popen(
             _sandbox_cmd(worker_job, sockdir, "_worker.py",
                          ["/sock/sock", "/job/submission.py"],
-                         cpu_s=cpu_s, memory_mb=memory_mb),
+                         cpu_s=cpu_s, memory_mb=memory_mb, seccomp_fd=sfd_worker),
             stdout=subprocess.DEVNULL, stderr=worker_err,
             start_new_session=True,
+            pass_fds=(sfd_worker,) if sfd_worker is not None else (),
         )
+        if sfd_worker is not None:
+            os.close(sfd_worker)  # the child holds its own inherited copy
         # The worker creates the socket before importing the submission,
         # so its appearance only proves the sandbox started.
         deadline = started + min(timeout_s, 30.0)
@@ -243,10 +362,13 @@ def run_tests(
         driver = subprocess.Popen(
             _sandbox_cmd(driver_job, sockdir, "_driver.py",
                          ["/sock/sock", *test_args],
-                         cpu_s=cpu_s + 10, memory_mb=memory_mb),
+                         cpu_s=cpu_s + 10, memory_mb=memory_mb, seccomp_fd=sfd_driver),
             stdout=driver_out, stderr=driver_err,
             start_new_session=True,
+            pass_fds=(sfd_driver,) if sfd_driver is not None else (),
         )
+        if sfd_driver is not None:
+            os.close(sfd_driver)  # the child holds its own inherited copy
         try:
             driver.wait(timeout=timeout_s)
         except subprocess.TimeoutExpired:

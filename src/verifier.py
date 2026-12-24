@@ -10,6 +10,9 @@ This service never touches a real payment or escrow.
 from __future__ import annotations
 
 import hashlib
+import json
+import os
+import tempfile
 
 from . import runner
 from .manifest import build_verdict_manifest
@@ -27,6 +30,48 @@ class ServiceHalted(Exception):
     """Simulates a stalled verifier (launch test 6)."""
 
 
+class TestSetIntegrityError(Exception):
+    """The test set about to be executed no longer matches the digests
+    pinned at intake. Raised BEFORE any run: no verdict is issued, and
+    the refusal itself is written to the ledger (fail-closed)."""
+
+
+class HoldActive(Exception):
+    """An external watchdog hold flag is set: new verdicts are refused
+    until a human clears the flag. The service can only read the flag;
+    it cannot set or clear it."""
+
+
+# -- ledger hash chain ---------------------------------------------------
+# Every ledger entry carries prev_hash + record_hash, so any later edit,
+# deletion, or reordering of the verdict record is detectable by
+# re-walking the chain (see verify_ledger_chain). The chain input is the
+# canonical JSON of the entry (including prev_hash, excluding
+# record_hash itself).
+_LEDGER_GENESIS = "0" * 64
+
+
+def _chain_hash(prev_hash: str, entry_body: dict) -> str:
+    canonical = json.dumps(
+        entry_body, sort_keys=True, separators=(",", ":"), ensure_ascii=True, default=str
+    )
+    return hashlib.sha256((prev_hash + canonical).encode("utf-8")).hexdigest()
+
+
+def verify_ledger_chain(entries: list[dict]) -> bool:
+    """Re-walk a ledger (or an exported copy of one) and report whether
+    every entry's hash link is intact."""
+    prev = _LEDGER_GENESIS
+    for entry in entries:
+        if entry.get("prev_hash") != prev:
+            return False
+        body = {k: v for k, v in entry.items() if k != "record_hash"}
+        if _chain_hash(prev, body) != entry.get("record_hash"):
+            return False
+        prev = entry["record_hash"]
+    return True
+
+
 # Oracle-defence caps: every verification run reveals
 # per-test pass/fail, which is an oracle channel against the hidden tests.
 # The number of runs per order is therefore hard-capped; feedback itself
@@ -37,13 +82,22 @@ MAX_SUBMISSIONS = 3
 
 
 class VerificationService:
-    def __init__(self, clock: Clock | None = None, verifier_down: bool = False) -> None:
+    def __init__(
+        self,
+        clock: Clock | None = None,
+        verifier_down: bool = False,
+        hold_flag_path: str | None = None,
+        ledger_export_path: str | None = None,
+    ) -> None:
         self.clock = clock or Clock()
         self.verifier_down = verifier_down
+        self.hold_flag_path = hold_flag_path
+        self.ledger_export_path = ledger_export_path
         self.orders: dict[str, Order] = {}
         self._hidden_tests: dict[str, str] = {}   # service-side only, never leaves
+        self._pinned_tests: dict[str, dict[str, str]] = {}  # intake-pinned test digests
         self._vault = Vault()
-        self.ledger: list[dict] = []              # append-only global record
+        self.ledger: list[dict] = []              # append-only, hash-chained record
 
     # -- intake -----------------------------------------------------------
     def _validate_form(self, form: dict) -> None:
@@ -115,6 +169,15 @@ class VerificationService:
         order = Order(form, self.clock)
         self.orders[order.id] = order
         self._hidden_tests[order.id] = hidden_tests_code
+        # Pin the test-set digests service-side at intake. At verdict
+        # time the executed code is re-hashed and compared against
+        # these pins; any drift refuses the verdict (fail-closed).
+        self._pinned_tests[order.id] = {
+            "public_tests_sha256": hashlib.sha256(
+                form["public_tests"].encode("utf-8")
+            ).hexdigest(),
+            "hidden_tests_sha256": digest,
+        }
         self._record(order, "order_created")
         return order
 
@@ -134,8 +197,108 @@ class VerificationService:
         }
 
     # -- lifecycle ----------------------------------------------------------
+    def _append_ledger(self, entry: dict) -> None:
+        """Append one entry to the hash-chained ledger. This is the ONLY
+        path that writes ledger entries, so the chain cannot be skipped."""
+        prev = self.ledger[-1]["record_hash"] if self.ledger else _LEDGER_GENESIS
+        entry = dict(entry)
+        entry["prev_hash"] = prev
+        entry["record_hash"] = _chain_hash(prev, entry)
+        self.ledger.append(entry)
+        self._export_ledger()
+
+    def _export_ledger(self, path: str | None = None) -> None:
+        """Rewrite the exported ledger snapshot (JSONL, one entry per
+        line) atomically. When an export path is configured this runs on
+        EVERY ledger append, so an external reader (the watchdog) always
+        sees the current chain as part of normal operation — there is no
+        manual export step to forget. The write is tmp-file + rename in
+        the same directory, so a reader never sees a partial snapshot.
+        A failed export raises: a silently stale snapshot is exactly the
+        failure this wiring exists to remove."""
+        target = path or self.ledger_export_path
+        if not target:
+            return
+        directory = os.path.dirname(os.path.abspath(target))
+        os.makedirs(directory, exist_ok=True)
+        fd, tmp = tempfile.mkstemp(dir=directory, prefix=".ledger-export-", suffix=".tmp")
+        try:
+            with os.fdopen(fd, "w", encoding="utf-8") as fh:
+                for entry in self.ledger:
+                    fh.write(json.dumps(entry, sort_keys=True, ensure_ascii=False) + "\n")
+            os.replace(tmp, target)
+        except BaseException:
+            try:
+                os.unlink(tmp)
+            except OSError:
+                pass
+            raise
+
+    def export_ledger(self, path: str | None = None) -> str:
+        """Write the current ledger snapshot to `path` (or the configured
+        export path) and return the path written."""
+        target = path or self.ledger_export_path
+        if not target:
+            raise ValueError("no ledger export path configured")
+        self._export_ledger(target)
+        return target
+
     def _record(self, order: Order, kind: str) -> None:
-        self.ledger.append({"order_id": order.id, "t": self.clock.now(), "kind": kind})
+        self._append_ledger({"order_id": order.id, "t": self.clock.now(), "kind": kind})
+
+    # -- verdict gates ------------------------------------------------------
+    def _check_hold(self, order: Order) -> None:
+        """Watchdog hold gate. The flag file belongs to the watchdog;
+        the service only reads it. An unreadable flag fails closed."""
+        if not self.hold_flag_path or not os.path.exists(self.hold_flag_path):
+            return
+        try:
+            with open(self.hold_flag_path, "r", encoding="utf-8") as fh:
+                flag = json.load(fh)
+            active = bool(flag.get("active"))
+            reason = str(flag.get("reason", "watchdog hold"))
+        except (OSError, ValueError):
+            active, reason = True, "watchdog hold flag unreadable — failing closed"
+        if active:
+            self._append_ledger(
+                {
+                    "order_id": order.id,
+                    "t": self.clock.now(),
+                    "kind": "verdict_refused",
+                    "reason": "watchdog_hold",
+                    "detail": reason,
+                }
+            )
+            raise HoldActive(f"{order.id}: verdict refused — {reason}")
+
+    def _checked_test_codes(self, order: Order) -> tuple[list[str], dict[str, str]]:
+        """Re-hash the exact test code about to be executed and compare
+        it with the digests pinned at intake. Any drift refuses the
+        verdict BEFORE a run is consumed or a state transition happens,
+        and the refusal is recorded in the ledger."""
+        public_code = order.form["public_tests"]
+        hidden_code = self._hidden_tests[order.id]
+        executed = {
+            "public_tests_sha256": hashlib.sha256(public_code.encode("utf-8")).hexdigest(),
+            "hidden_tests_sha256": hashlib.sha256(hidden_code.encode("utf-8")).hexdigest(),
+        }
+        pinned = self._pinned_tests.get(order.id)
+        if pinned is None or executed != pinned:
+            self._append_ledger(
+                {
+                    "order_id": order.id,
+                    "t": self.clock.now(),
+                    "kind": "verdict_refused",
+                    "reason": "test_set_integrity",
+                    "pinned": pinned,
+                    "executed": executed,
+                }
+            )
+            raise TestSetIntegrityError(
+                f"{order.id}: executed test set does not match the intake pin — "
+                "verdict refused"
+            )
+        return [public_code, hidden_code], executed
 
     def accept(self, order: Order) -> None:
         order.accept()
@@ -177,7 +340,13 @@ class VerificationService:
             ],
         }
 
-    def _run_checked(self, order: Order, code: str) -> tuple[bool, dict]:
+    def _run_checked(
+        self,
+        order: Order,
+        code: str,
+        test_codes: list[str],
+        executed: dict[str, str],
+    ) -> tuple[bool, dict]:
         """One verification run = the isolated runner executed TWICE.
 
         Flakiness defence: if the two executions disagree on any
@@ -189,7 +358,6 @@ class VerificationService:
                 f"{order.id}: verification-run cap ({MAX_VERIFICATION_RUNS}) reached"
             )
         order.verification_runs += 1
-        test_codes = [order.form["public_tests"], self._hidden_tests[order.id]]
         kwargs = dict(
             timeout_s=float(order.form["runtime"]["timeout_s"]) + 5.0,
             memory_mb=int(order.form["runtime"]["memory_mb"]),
@@ -223,8 +391,9 @@ class VerificationService:
             verdict=passed,
             run_index=order.verification_runs,
             submission_code=code,
-            public_tests_code=order.form["public_tests"],
-            hidden_tests_sha256=order.form["hidden_tests_sha256"],
+            public_tests_code=test_codes[0],
+            hidden_tests_sha256=executed["hidden_tests_sha256"],
+            test_set_integrity={"checked_at_verdict": True, **executed},
             first=first,
             second=second,
             verification_runs_used=order.verification_runs,
@@ -237,7 +406,7 @@ class VerificationService:
         only. It carries hashes and coverage, never test content."""
         manifest = detail.get("manifest")
         if manifest is not None:
-            self.ledger.append(
+            self._append_ledger(
                 {
                     "order_id": order.id,
                     "t": self.clock.now(),
@@ -249,9 +418,11 @@ class VerificationService:
     def verify(self, order: Order) -> bool:
         if self.verifier_down:
             raise ServiceHalted("verifier is down (simulated)")
+        self._check_hold(order)
+        test_codes, executed = self._checked_test_codes(order)
         order.mark_verifying()
         code = self._vault.open_for_service(order.id).decode("utf-8")
-        passed, result = self._run_checked(order, code)
+        passed, result = self._run_checked(order, code, test_codes, executed)
         order.record_verdict(passed, result)
         self._record(order, "verdict_pass" if passed else "verdict_fail")
         self._record_manifest(order, result)
@@ -265,8 +436,10 @@ class VerificationService:
         """Deterministic re-verification decides the dispute. Counts
         toward the per-order verification-run cap (oracle defence)."""
         order._require("DISPUTED")
+        self._check_hold(order)
+        test_codes, executed = self._checked_test_codes(order)
         code = self._vault.open_for_service(order.id).decode("utf-8")
-        passed, result = self._run_checked(order, code)
+        passed, result = self._run_checked(order, code, test_codes, executed)
         order.resolve_dispute_with_verdict(passed, result)
         self._record(order, "dispute_resolved")
         self._record_manifest(order, result)

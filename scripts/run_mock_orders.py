@@ -218,7 +218,11 @@ def run_one(svc: VerificationService, data: dict, name: str, code: str, expected
 
 
 def main() -> None:
-    svc = VerificationService(clock=Clock(start=1_000_000.0))
+    root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    export_path = os.path.join(root, "results", "ledger-export.jsonl")
+    svc = VerificationService(
+        clock=Clock(start=1_000_000.0), ledger_export_path=export_path
+    )
     tasks = ["task_a_merge_intervals", "task_b_top_words", "task_c_rle_encode"]
     rows = []
     for task in tasks:

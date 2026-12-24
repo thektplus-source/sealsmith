@@ -59,6 +59,7 @@ def build_verdict_manifest(
     second: dict,
     verification_runs_used: int,
     verification_runs_cap: int,
+    test_set_integrity: dict | None = None,
 ) -> dict:
     """Assemble the evidence record for one verification (which itself is
     two runner executions). `first`/`second` are the raw runner results."""
@@ -81,6 +82,9 @@ def build_verdict_manifest(
             "submission_sha256": _sha256(submission_code),
             "public_tests_sha256": _sha256(public_tests_code),
             "hidden_tests_sha256": hidden_tests_sha256,
+            # Digests of the test code as executed, re-hashed at verdict
+            # time and checked against the intake pin before the run.
+            "test_set_integrity": test_set_integrity,
         },
         "runs": [_run_summary(first), _run_summary(second)],
         "determinism": {

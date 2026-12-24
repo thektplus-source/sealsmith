@@ -19,11 +19,15 @@ Hard rules enforced here:
   * Expiry = escrow_time + submit_window + verify_allowance + dispute_window.
     Past expiry without a final PASS, the order refunds automatically and
     the deliverable stays sealed.
+  * The per-order event record is hash-chained: every event links to the
+    previous event's hash, so tampering with the record is detectable.
 """
 
 from __future__ import annotations
 
+import hashlib
 import itertools
+import json
 import time
 
 
@@ -56,13 +60,44 @@ _FINAL_STATES = {"PAID", "REFUNDED", "CANCELLED", "REJECTED"}
 _ids = itertools.count(1)
 
 
+# -- per-order event hash chain -------------------------------------------
+# Every event in an order's internal record carries prev_hash +
+# record_hash (the same construction as the service ledger chain in
+# verifier.py), so a later edit, deletion, or reordering of an order's
+# events is detectable by re-walking the chain (verify_event_chain).
+# The chain input is the canonical JSON of the event (including
+# prev_hash, excluding record_hash itself).
+_EVENT_GENESIS = "0" * 64
+
+
+def _event_chain_hash(prev_hash: str, event_body: dict) -> str:
+    canonical = json.dumps(
+        event_body, sort_keys=True, separators=(",", ":"), ensure_ascii=True, default=str
+    )
+    return hashlib.sha256((prev_hash + canonical).encode("utf-8")).hexdigest()
+
+
+def verify_event_chain(events: list[dict]) -> bool:
+    """Re-walk a per-order event list and report whether every event's
+    hash link is intact."""
+    prev = _EVENT_GENESIS
+    for event in events:
+        if event.get("prev_hash") != prev:
+            return False
+        body = {k: v for k, v in event.items() if k != "record_hash"}
+        if _event_chain_hash(prev, body) != event.get("record_hash"):
+            return False
+        prev = event["record_hash"]
+    return True
+
+
 class Order:
     def __init__(self, form: dict, clock: Clock) -> None:
         self.id = f"mock-order-{next(_ids):04d}"
         self.form = form
         self.clock = clock
         self.state = "OPEN"
-        self.events: list[dict] = []          # append-only per-order record
+        self.events: list[dict] = []          # append-only, hash-chained per-order record
         self.payout_count = 0                 # mock payouts actually executed
         self.refund_count = 0
         self.submission_count = 0             # deliveries submitted (oracle cap)
@@ -80,7 +115,18 @@ class Order:
 
     # -- internal ---------------------------------------------------------
     def _log(self, kind: str, **data) -> None:
-        self.events.append({"t": self.clock.now(), "kind": kind, **data})
+        """Append one event to this order's hash-chained internal record.
+        This is the ONLY path that writes events, so the chain cannot be
+        skipped."""
+        event = {"t": self.clock.now(), "kind": kind, **data}
+        prev = self.events[-1]["record_hash"] if self.events else _EVENT_GENESIS
+        event["prev_hash"] = prev
+        event["record_hash"] = _event_chain_hash(prev, event)
+        self.events.append(event)
+
+    def verify_events(self) -> bool:
+        """True iff this order's internal event chain is intact."""
+        return verify_event_chain(self.events)
 
     def _require(self, *states: str) -> None:
         if self.state not in states:
