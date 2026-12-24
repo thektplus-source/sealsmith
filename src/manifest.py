@@ -15,6 +15,8 @@ on the order.
 from __future__ import annotations
 
 import hashlib
+import platform
+import sys
 
 MANIFEST_SCHEMA = "sealsmith.verdict-manifest/1"
 
@@ -74,6 +76,18 @@ def build_verdict_manifest(
     )
     return {
         "schema": MANIFEST_SCHEMA,
+        "environment": {
+            # There is no container image in this design: runs execute in
+            # bubblewrap sandboxes on the host. So instead of an image
+            # digest, the record carries the runtime fingerprint of the
+            # environment the runs actually executed in — a rebuild or a
+            # different host shows up here, never silently.
+            "sandbox": "bubblewrap (host kernel, no container image)",
+            "image_digest": None,
+            "platform": platform.platform(),
+            "python_implementation": platform.python_implementation(),
+            "python_version": ".".join(str(v) for v in sys.version_info[:3]),
+        },
         "order_id": order_id,
         "task_id": task_id,
         "verdict": "pass" if verdict else "fail",

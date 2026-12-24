@@ -79,6 +79,27 @@ different runtime — and the existing verdict does not carry over.
 It is not revoked; it simply does not describe the new thing.
 The new thing needs a new verification.
 
+The environment part of the record is a fingerprint, not an image
+digest: this design executes in bubblewrap sandboxes on the host, so
+there is no container image. The manifest records the runtime
+platform and Python version the runs executed under, and records
+`image_digest: null` explicitly — so if a second run on a different
+environment produces a different verdict, the record shows that the
+environment moved, instead of leaving the reader to guess.
+
+## Outcomes that are not verdicts
+
+Pass and fail are the only verdicts, and both require the runs to
+have actually executed. Two other outcomes exist and are never
+reported as a verdict:
+
+- **not_run** — no deliverable arrived, or the runner refused the
+  run (a hold, a test-set hash mismatch at intake). Recorded as
+  not_run; a missing or refused submission is not a failure.
+- **out_of_scope** — the deliverable is a shape this round does not
+  execute. Recorded as out of scope, not passed over in silence and
+  not read as a failure.
+
 ---
 
 *Sealsmith by The KT Solution — a product of The Kt Plus LLC.*

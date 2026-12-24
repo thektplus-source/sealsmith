@@ -95,10 +95,29 @@ class TestVerdictManifest(unittest.TestCase):
         self.assertEqual(manifest["coverage"]["tests_run"], manifest["runs"][0]["tests_run"])
         self.assertGreater(manifest["coverage"]["tests_run"], 0)
         self.assertTrue(manifest["limitations"])
-
         ledger_manifests = [e for e in svc.ledger if e["kind"] == "verdict_manifest"]
         self.assertEqual(len(ledger_manifests), 1)
         self.assertEqual(ledger_manifests[0]["manifest"], manifest)
+    def test_manifest_records_environment_fingerprint(self):
+        # Regression (guillaume, The Colony, 2026-12-24): a verdict must
+        # carry the environment it ran in, so a rebuilt/different
+        # environment can never silently explain a different verdict.
+        # No container image exists in this design, so image_digest is
+        # recorded as None and the runtime fingerprint stands in for it.
+        svc = make_service()
+        data = load_task(TASK)
+        order = svc.create_order(data["form"], data["reference_code"], data["hidden_tests_code"])
+        svc.accept(order)
+        svc.escrow(order)
+        svc.submit(order, data["reference_code"])
+        self.assertTrue(svc.verify(order))
+        env = order.verdict_manifest["environment"]
+        self.assertIsNone(env["image_digest"])
+        self.assertIn("bubblewrap", env["sandbox"])
+        self.assertTrue(env["platform"])
+        self.assertTrue(env["python_version"])
+        self.assertTrue(env["python_implementation"])
+
 
     def test_manifest_never_in_supplier_view(self):
         svc = make_service()

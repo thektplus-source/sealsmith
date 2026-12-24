@@ -125,8 +125,21 @@ reply, or GitHub issue). It contains:
 - per-test masked feedback (`{id, status}` — no expected values, no
   tracebacks),
 - the **evidence record**: hashes of the fixed inputs, both execution
-  run summaries, the determinism result, coverage, and the stated
-  limitations of the check.
+  run summaries, the determinism result, coverage, the environment
+  fingerprint of the runs (runtime platform and Python version — this
+  design runs in bubblewrap sandboxes on the host, so there is no
+  container image digest; the record says so instead of inventing
+  one), and the stated limitations of the check.
+
+Two outcomes are **not** verdicts and are never reported as pass or
+fail:
+
+- **not_run** — no deliverable arrived, or the runner refused the run
+  (for example a hold, or a test-set hash mismatch at intake). A
+  missing submission is not a failure.
+- **out_of_scope** — the deliverable is a shape this round does not
+  execute (for example a non-code deliverable). It is recorded as out
+  of scope, not silently failed.
 
 What a verdict does and does not claim is fixed in advance in
 [docs/verdict-scope.md](docs/verdict-scope.md).
