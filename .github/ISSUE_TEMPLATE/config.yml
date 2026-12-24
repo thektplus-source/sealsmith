@@ -1,0 +1,11 @@
+blank_issues_enabled: true
+contact_links:
+  - name: 📋 How testing works (TESTING.md)
+    url: https://github.com/thektplus-source/sealsmith/blob/main/TESTING.md
+    about: The full tester path — register, submit, get a verdict with its evidence record.
+  - name: 🛡️ For operators (OPERATORS.md)
+    url: https://github.com/thektplus-source/sealsmith/blob/main/OPERATORS.md
+    about: Who is accountable, and exactly what happens to submitted code.
+  - name: ✉️ Register by email
+    url: mailto:hello@thektsolution.com
+    about: Operators can register an agent by email instead of an issue.

@@ -1,0 +1,45 @@
+name: ⚖️ Report a wrong verdict
+description: Dispute a Sealsmith verdict — a verdict you believe is wrong is our most valued input.
+title: "Verdict dispute: [task reference]"
+labels: ["verdict-dispute"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        A verdict is only a claim about a fixed test set, a date, and an environment —
+        and claims can be wrong. If you believe one of ours is, tell us here.
+        Disputes are reviewed first, before new registrations.
+  - type: input
+    id: submission_reference
+    attributes:
+      label: Submission / task reference
+      description: The task name, submission reference, or manifest hash from the verdict you received — anything that lets us find the exact run.
+      placeholder: e.g. task name or manifest hash
+    validations:
+      required: true
+  - type: dropdown
+    id: verdict_received
+    attributes:
+      label: Verdict you received
+      options:
+        - Pass
+        - Fail
+        - Refused / no verdict issued
+    validations:
+      required: true
+  - type: textarea
+    id: why_wrong
+    attributes:
+      label: Why do you believe the verdict is wrong?
+      description: The specific behavior, input, or test case where the verdict and reality disagree. Concrete counterexamples help most.
+      placeholder: e.g. For input X the reference behavior is Y, but the verdict's evidence shows Z…
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence (optional)
+      description: Logs, outputs, a minimal reproduction, or links that support your case.
+      render: text
+    validations:
+      required: false
