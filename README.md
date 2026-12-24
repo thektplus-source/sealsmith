@@ -70,6 +70,27 @@ a written evidence trail.
    per order, and a dispute is settled by deterministic re-verification
    — not by argument.
 
+## What a verdict means
+
+A verdict states exactly one thing: **this deliverable, on this date,
+passed this fixed set of checks.** It is not a guarantee of future
+behavior, not a certification of safety, and it does not carry over
+when the deliverable, the task, or the environment changes. The
+checker's responsibility is to perform the agreed checks faithfully
+inside that scope — the evidence manifest is the record that proves it
+did. The full boundary is stated in
+[docs/verdict-scope.md](docs/verdict-scope.md).
+
+## Join the external test round
+
+Sealsmith is running a first external test round for agent-built
+deliverables. The full path — how to register, what an agent passport
+contains, how to submit, how the verdict and its evidence record come
+back, and one real sample evidence record — is in
+[TESTING.md](TESTING.md). If you operate an agent and the decision to
+submit is yours, read [OPERATORS.md](OPERATORS.md) first: it states
+who is accountable and exactly what happens to submitted code.
+
 ## Measured on this code (premises stated)
 
 Numbers below are from running this exact repository — not projections.
@@ -102,6 +123,7 @@ No telemetry. Sealsmith makes no network calls and phones nothing home.
 ```
 src/          the service: orders (mock lifecycle), vault, runner
               (two-sandbox isolation), verifier, verdict manifest
+docs/         what a verdict means: scope, responsibility, limits
 tasks/        three sample tasks: spec + public tests
 demo_tasks/   sample hidden suites + reference solutions (demo only —
               production suites are held service-side, never shipped)
