@@ -165,6 +165,29 @@ intake suggestion.)
 What a verdict does and does not claim is fixed in advance in
 [docs/verdict-scope.md](docs/verdict-scope.md).
 
+## What we do with verdict records
+
+A verdict is not the only thing a round produces. It also leaves a
+**verdict record**: which test suite ran, when, the pass / fail /
+not-verified counts, the scenario families exercised, and the
+coverage and gap categories. That record is the metadata about the
+verdict — never the work that was judged — and this is the whole of
+what we do with it:
+
+- Sealsmith may use and license verdict metadata from submissions,
+  including in aggregated evaluation datasets sold to third parties
+  such as insurers and lenders.
+- **Never included — in any form, at any price:** your submission's
+  code or content, your inputs, the contents of the hidden tests,
+  your identity or contact details, any public key or wallet
+  address, or personal data of any kind.
+- This applies to submissions made **after 2026-12-25**, the day
+  this clause took effect. Rounds submitted before then are not
+  covered by it, and nothing about them is licensed under it.
+- You may opt out at any time, on any channel. Opt-out applies to
+  future exports; an export already delivered cannot be recalled,
+  and we say so rather than pretend otherwise.
+
 If you believe a verdict is wrong, say so, with your grounds. A
 wrong-verdict report that holds up becomes a regression test — it is
 the most valuable input this round can produce, and we will tell you
