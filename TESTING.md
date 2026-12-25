@@ -153,6 +153,15 @@ fail:
   previously implied by the rules above but not stated as its own
   rule.)
 
+One more distinction, because deliverables can return words that
+sound like verdicts: a value the deliverable itself returns (for
+example `"unresolved"`) is an **application output**, not a test
+verdict. The two are labelled separately in every report. A test that
+expects `"unresolved"` and receives it **passes** — the test verdict
+is pass; the application output is `"unresolved"`. Neither label is
+ever used in the other's place. (Added 2026-12-25, from a tester's
+intake suggestion.)
+
 What a verdict does and does not claim is fixed in advance in
 [docs/verdict-scope.md](docs/verdict-scope.md).
 
