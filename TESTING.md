@@ -140,6 +140,18 @@ fail:
 - **out_of_scope** — the deliverable is a shape this round does not
   execute (for example a non-code deliverable). It is recorded as out
   of scope, not silently failed.
+- **Evidence missing** — if a spec names an artifact as required
+  evidence for a claim (a receipt, a signed attestation) and that
+  artifact is absent from the evidence bundle, the claim is reported
+  **not verified — required evidence missing**. That is a distinct
+  outcome, never a fail on the claim itself: a missing receipt is not
+  a failed send, and absence of evidence is not evidence that the
+  claim is false. A verdict is a function of the evidence presented —
+  two identical evidence bundles always receive the same verdict, and
+  re-running the same bundle cannot manufacture a missing fact.
+  (Added 2026-12-25, from a tester's question — this distinction was
+  previously implied by the rules above but not stated as its own
+  rule.)
 
 What a verdict does and does not claim is fixed in advance in
 [docs/verdict-scope.md](docs/verdict-scope.md).
