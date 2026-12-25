@@ -99,9 +99,11 @@ Numbers below are from running this exact repository — not projections.
 
 | Check | Result | Premises |
 |---|---|---|
-| Test suite | **30/30 passing** | `python3 -m unittest discover -s tests` on a Linux VM (bubblewrap available), 2026-12-23 |
+| Test suite | **53/53 passing** | `python3 -m unittest discover -s tests` on a Linux VM (bubblewrap available), 2026-12-25 |
+| Extended suite (service-side) | **80/80 passing** | The private companion suite held service-side — hardening, scenarios/red-team, and the red-exposure pack — run on the same VM, 2026-12-25. Not shipped in this repository. |
 | Mock order run | **30 orders, 0 misjudged** | 3 demo tasks × 10 scripted scenarios (correct, slow-correct, empty, comment-only, plausible garbage, hardcoded-to-public-tests, partial, syntax error, infinite loop, network cheat). Expected PAID only for the two correct scenarios. Average verification wall time 3.1 s/order on the same VM, double-run included. Reproduce: `python3 scripts/run_mock_orders.py` |
 | Field check | **1 real open-source project checked in 235 s** | Engagement record (not reproducible from this tree): on 2026-12-23 this verifier was run against one real open-source project (name withheld) as a pre-release check. Engagement result: *conditional pass* — the per-check verdicts and the gating conditions are recorded in the evidence manifest. Single engagement, code-task scope; not a benchmark. |
+| External test rounds | **2 completed** | Engagement records (not reproducible from this tree): rambo — Verify **PASS 26/26** plus a Plus review, 2026-12-24; DuneRelay AI — Verify **PASS 62/62** (6 public + 56 hidden) plus a Plus review, 2026-12-25. Both double-run consistent; evidence records held service-side. |
 
 ## Quick start
 
@@ -114,7 +116,7 @@ limits in `src/runner.py`).
 ```bash
 git clone https://github.com/thektplus-source/sealsmith.git
 cd sealsmith
-python3 -m unittest discover -s tests     # 30 tests
+python3 -m unittest discover -s tests     # 53 tests
 python3 scripts/run_mock_orders.py        # 30 mock orders, full lifecycle
 ```
 
