@@ -241,7 +241,10 @@ same sandbox: hostile and malformed inputs (type confusion, extreme
 values, unicode and control payloads, huge and deeply nested
 structures), resource-exhaustion probes, repeated-call state
 pollution, and determinism hunting across fresh processes. Findings
-come back classified by kind, each with reproduction steps. Red's
+come back classified by kind, each with reproduction steps and a
+stable case ID; for any discrepancy the report carries the smallest
+shareable input we can print, together with its expected result, so a
+finding can be turned straight into a regression test. Red's
 scope is input-level probing of a single function — it is not a
 penetration test of any service, and we will not describe it as one.
 In our proof runs Red caught planted weaknesses that the fixed tests

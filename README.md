@@ -55,6 +55,15 @@ a written evidence trail.
    twice. If the two runs disagree on any per-test status or count, the
    verdict is FAIL and the run is flagged `nondeterministic` — a flaky
    deliverable does not get lucky.
+   A characterization step is planned for exactly this case: extra
+   confirmation runs to establish whether the submission or the test
+   side is moving. Its stopping rule is fixed by design: the number of
+   confirmation runs is set in advance and recorded in the evidence
+   before the first one executes — never adaptive, never extended
+   because of what the intermediate results look like. If the fixed
+   batch does not settle the characterization, the flag and the FAIL
+   stand as they are, and any further batch is a new batch, declared
+   in advance and recorded separately.
 6. **Masked feedback.** The submitter sees per-test `{id, status}` and
    nothing else: no expected values, no tracebacks, no captured output.
    (Per-test ids do include test names — hidden-suite test names are
