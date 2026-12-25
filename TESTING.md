@@ -176,6 +176,22 @@ requirement in your spec is listed as *exercised* or **not verified**.
 A requirement no check exercised is reported as not verified, never
 silently passed.
 
+Two coverage rules, tightened after tester feedback on 2026-12-24:
+
+- **Relational requirements are exercised directly.** A requirement
+  stated as a relation between two calls — same content in a different
+  key order gives the same result; any content change changes the
+  result — is only *verified* when a check asserts that relation by
+  direct comparison. A fixed expected value that merely pins the
+  relation indirectly does not count.
+- **Out-of-domain behavior is verified only against a spec that states
+  it.** If your spec does not define what should happen on inputs
+  outside its domain, that requirement is reported **not verified**
+  (the outcome for the shape itself is *out_of_scope*). Probing such
+  inputs for survival is not a verdict on them. If you want that
+  behavior graded, specify it first — then it is tested against your
+  spec like any other requirement.
+
 **Red** (on request) probes the deliverable adversarially, in the
 same sandbox: hostile and malformed inputs (type confusion, extreme
 values, unicode and control payloads, huge and deeply nested
