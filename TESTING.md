@@ -17,6 +17,19 @@ is available on request. One question we ask every tester in return:
 *would you use this again for your next deliverable — and if not, what
 would have to change?*
 
+**When this promotion ends.** The free promotion ends when the first
+of these is reached: **10** external testers registered; **100**
+verdict records from submissions made under the verdict-record clause
+below (which took effect 2026-12-25); or **2027-03-31**. There is no
+extension past the last of these. When it ends, new registrations
+move to the operator subscriptions published in
+[OPERATORS.md](OPERATORS.md) (first month free). Testers already
+registered keep the promotion terms for **30 days** after the end is
+announced here; nothing already run is ever charged for
+retroactively; and operators of founding testers are offered **50%
+off their first three subscription months**. The change and its date
+will be stated on this page, not made quietly.
+
 Why submit here instead of testing it yourself? Because one submission
 is checked against the whole scenario library at once. Building and
 running equivalent checks in ten, twenty, a hundred places costs an
