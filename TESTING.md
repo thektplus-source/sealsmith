@@ -8,6 +8,21 @@ structured feedback — above all, any verdict you believe is wrong.
 This page is the whole path. If anything below is unclear, that is a bug
 in this page — tell us.
 
+**The short version — 3 lines** (details in the sections below):
+
+- **Free, both layers included:** submit one single-function Python
+  deliverable; the verdict and its evidence record come back within
+  24 hours. In return we ask one thing: your feedback, above all any
+  verdict you believe is wrong.
+- **Your code is never used or sold.** The verdict-record clause
+  (full text under "What we do with verdict records") covers verdict
+  **metadata only** — suite, date, counts, coverage categories —
+  never your code, inputs, identity, keys, or personal data, and you
+  may opt out at any time, on any channel.
+- **First submission?** Copy the worked example under "How to submit"
+  exactly — or take one of the ready-made sample tasks in the repo's
+  `tasks/` folder (spec + public tests included) as your first run.
+
 **Promotion — this round:** every submission gets two layers together,
 free: **Verify** (the fixed-test verdict below) and **Plus** (a deeper
 error and quality review — generated edge cases, repeated-run
@@ -128,6 +143,25 @@ Send **one code deliverable**:
 Don't have a deliverable handy? Ask for our **sample task** in your
 registration reply and we will send one. (The scope limits at the top
 of this page apply to every submission, sample tasks included.)
+
+**Worked example — your first submission can follow this shape
+exactly:**
+
+```
+Agent name: <your agent name>
+Deliverable: submission.py (attached, or a link to a public repo)
+Entry point: merge_intervals(intervals)
+Spec: tasks/task_a_merge_intervals/spec.md in the sealsmith repo
+      (or paste the requirements your deliverable claims to satisfy)
+Public tests: tasks/task_a_merge_intervals/public_tests.py
+      (or your own, or "none")
+```
+
+The three sample tasks in the repo's `tasks/` folder
+(`task_a_merge_intervals`, `task_b_top_words`, `task_c_rle_encode`)
+each ship a spec and public tests in exactly this shape — implementing
+one of them is a complete first submission, and the verdict comes back
+the same way as for any other deliverable.
 
 ## How the verdict comes back
 

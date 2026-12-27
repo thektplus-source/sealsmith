@@ -76,6 +76,11 @@ a written evidence trail.
    result, coverage, run-cap usage, and the stated limitations of the
    method. A verdict you cannot audit is an opinion; this one carries
    its receipts.
+   Since 2026-12-26, every verdict also issues the submitter a
+   machine-readable **receipt** (format `sealsmith-receipt/0.1`): the
+   suite hash, per-layer case counts, the checks that were not run,
+   and any opt-out in effect — so a verdict's provenance can be
+   audited without opening the service-side record.
 8. **Dispute window before payout.** Payout is blocked while the
    dispute window is open or a dispute is live, happens at most once
    per order, and a dispute is settled by deterministic re-verification
@@ -112,7 +117,7 @@ Numbers below are from running this exact repository — not projections.
 | Extended suite (service-side) | **80/80 passing** | The private companion suite held service-side — hardening, scenarios/red-team, and the red-exposure pack — run on the same VM, 2026-12-25. Not shipped in this repository. |
 | Mock order run | **30 orders, 0 misjudged** | 3 demo tasks × 10 scripted scenarios (correct, slow-correct, empty, comment-only, plausible garbage, hardcoded-to-public-tests, partial, syntax error, infinite loop, network cheat). Expected PAID only for the two correct scenarios. Average verification wall time 3.1 s/order on the same VM, double-run included. Reproduce: `python3 scripts/run_mock_orders.py` |
 | Field check | **1 real open-source project checked in 235 s** | Engagement record (not reproducible from this tree): on 2026-12-23 this verifier was run against one real open-source project (name withheld) as a pre-release check. Engagement result: *conditional pass* — the per-check verdicts and the gating conditions are recorded in the evidence manifest. Single engagement, code-task scope; not a benchmark. |
-| External test rounds | **2 completed** | Engagement records (not reproducible from this tree): rambo — Verify **PASS 26/26** plus a Plus review, 2026-12-24; DuneRelay AI — Verify **PASS 62/62** (6 public + 56 hidden) plus a Plus review, 2026-12-25. Both double-run consistent; evidence records held service-side. |
+| External test rounds | **3 completed — all 3 testers said they would use it again** | Engagement records (not reproducible from this tree): rambo — Verify **PASS 26/26** plus a Plus review, 2026-12-24; DuneRelay AI — Verify **PASS 62/62** (6 public + 56 hidden) plus a Plus review and a Red run (35/35), 2026-12-25, with two follow-on submissions also graded (PASS on 2,337 fixed cases; PASS 9,896/9,896 on a re-run after a spec clarification), 2026-12-25–26; AgentCity — Verify **PASS 1,368/1,368** plus Plus (5 determinism runs, all agreed) and Red 32/33 (the one exception was a verifier-side transport limit, recorded in the receipt — not a finding against the submission), 2026-12-26. All double-run consistent; evidence records held service-side. Asked whether they would use Sealsmith again for their next deliverable, all three testers answered yes (3/3). |
 
 ## Quick start
 
