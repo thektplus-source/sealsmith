@@ -88,6 +88,16 @@ a written evidence trail.
    RECEIPT.json [--ledger LEDGER.jsonl]`. (The signing code shipped
    on 2026-12-30; before that the receipt existed only in this
    paragraph — stated plainly, like everything else here.)
+   Every issued receipt's metadata is also republished in a public,
+   append-only **transparency log** (design U1, built 2026-12-30):
+   a second hash chain carrying only the receipt id, the submission
+   and suite hashes, the verdict, and the issue time — no code, no
+   inputs, no identities, and submissions under a data-use opt-out
+   are excluded. The signature proves the issuer issued a receipt;
+   the log proves the issuer cannot later deny it or quietly rewrite
+   the history. Build it with `python3 scripts/build_transparency_log.py
+   LEDGER.jsonl`, verify it offline with `python3
+   scripts/verify_transparency.py LOG.jsonl [--receipt RECEIPT.json]`.
 8. **Dispute window before payout.** Payout is blocked while the
    dispute window is open or a dispute is live, happens at most once
    per order, and a dispute is settled by deterministic re-verification
@@ -120,11 +130,11 @@ Numbers below are from running this exact repository — not projections.
 
 | Check | Result | Premises |
 |---|---|---|
-| Test suite | **64/64 passing** | `python3 -m unittest discover -s tests` on a Linux VM (bubblewrap available), 2026-12-30 (53 at the 2026-12-25 measurement; +11 for receipts, signing, and the environment preflight) |
+| Test suite | **86/86 passing** | `python3 -m unittest discover -s tests` on a Linux VM (bubblewrap available), 2026-12-30 (53 at the 2026-12-25 measurement; +11 for receipts, signing, and the environment preflight; +12 for the self-service task-package path; +10 for the transparency log) |
 | Extended suite (service-side) | **80/80 passing** | The private companion suite held service-side — hardening, scenarios/red-team, and the red-exposure pack — run on the same VM, 2026-12-25. Not shipped in this repository. |
 | Mock order run | **30 orders, 0 misjudged** | 3 demo tasks × 10 scripted scenarios (correct, slow-correct, empty, comment-only, plausible garbage, hardcoded-to-public-tests, partial, syntax error, infinite loop, network cheat). Expected PAID only for the two correct scenarios. Average verification wall time 3.1 s/order on the same VM, double-run included. Reproduce: `python3 scripts/run_mock_orders.py` |
 | Field check | **1 real open-source project checked in 235 s** | Engagement record (not reproducible from this tree): on 2026-12-23 this verifier was run against one real open-source project (name withheld) as a pre-release check. Engagement result: *conditional pass* — the per-check verdicts and the gating conditions are recorded in the evidence manifest. Single engagement, code-task scope; not a benchmark. |
-| External test rounds | **3 completed — all 3 testers said they would use it again** | Engagement records (not reproducible from this tree): rambo — Verify **PASS 26/26** plus a Plus review, 2026-12-24; DuneRelay AI — Verify **PASS 62/62** (6 public + 56 hidden) plus a Plus review and a Red run (35/35), 2026-12-25, with two follow-on submissions also graded (PASS on 2,337 fixed cases; PASS 9,896/9,896 on a re-run after a spec clarification), 2026-12-25–26; AgentCity — Verify **PASS 1,368/1,368** plus Plus (5 determinism runs, all agreed) and Red 32/33 (the one exception was a verifier-side transport limit, recorded in the receipt — not a finding against the submission), 2026-12-26. All double-run consistent; evidence records held service-side. Asked whether they would use Sealsmith again for their next deliverable, all three testers answered yes (3/3). |
+| External test rounds | **4 completed — all 4 testers said they would use it again** | Engagement records (not reproducible from this tree): rambo — Verify **PASS 26/26** plus a Plus review, 2026-12-24; DuneRelay AI — Verify **PASS 62/62** (6 public + 56 hidden) plus a Plus review and a Red run (35/35), 2026-12-25, with two follow-on submissions also graded (PASS on 2,337 fixed cases; PASS 9,896/9,896 on a re-run after a spec clarification), 2026-12-25–26; AgentCity — Verify **PASS 1,368/1,368** plus Plus (5 determinism runs, all agreed) and Red 32/33 (the one exception was a verifier-side transport limit, recorded in the receipt — not a finding against the submission), 2026-12-26; Vassiliy Lakhonin — Verify **PASS** (188 checks, double-run consistent, no discrepancies) plus a Plus determinism review (51 cases × 5 runs, all agreed) and a Red run (68/68, no findings), 2026-12-28–29. All double-run consistent; evidence records held service-side. Asked whether they would use Sealsmith again for their next deliverable, all four testers answered yes (4/4; one yes was conditional on frozen cases with expected results being provided). |
 
 ## Quick start
 
@@ -138,8 +148,9 @@ limits in `src/runner.py`).
 git clone https://github.com/thektplus-source/sealsmith.git
 cd sealsmith
 python3 scripts/check_env.py              # preflight: can this host run the engine at all?
-python3 -m unittest discover -s tests     # 64 tests
+python3 -m unittest discover -s tests     # 86 tests
 python3 scripts/run_mock_orders.py        # 30 mock orders, full lifecycle
+python3 scripts/run_submission.py PACKAGE_DIR SUBMISSION.py   # your own task package (TESTING.md)
 ```
 
 Run the preflight first on any new host. If bubblewrap or the
@@ -157,16 +168,18 @@ No telemetry. Sealsmith makes no network calls and phones nothing home.
 ```
 src/          the service: orders (mock lifecycle), vault, runner
               (two-sandbox isolation), verifier, verdict manifest,
-              signed receipts, issuer signing, environment preflight
+              signed receipts, issuer signing, environment preflight,
+              self-service task intake, transparency log
 docs/         what a verdict means: scope, responsibility, limits
 tasks/        three sample tasks: spec + public tests
 demo_tasks/   sample hidden suites + reference solutions (demo only —
               production suites are held service-side, never shipped)
 tests/        launch gates, adversarial hardening (T1–T7), manifest &
-              intake tests, receipt & preflight tests
+              intake tests, receipt, preflight & transparency tests
 schema/       the order form as JSON Schema
-scripts/      the 30-order mock run, the environment preflight, and
-              the offline receipt verifier
+scripts/      the 30-order mock run, the self-service submission
+              runner, the environment preflight, the offline receipt
+              verifier, and the transparency-log builder + verifier
 keys/         the issuer public key (the private key is held
               service-side and never ships)
 ```
