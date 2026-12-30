@@ -20,9 +20,21 @@ import time
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from src import preflight, signing
 from src.orders import Clock
 from src.taskdata import load_task
 from src.verifier import VerificationService
+
+
+def _issuer_signer(root: str) -> signing.Keypair:
+    """Issuer signing key for the receipts this run issues. Path from
+    $SEALSMITH_SIGNING_KEY, defaulting to the repo's git-ignored
+    private/ layer. Created on first use — the private key never
+    leaves the service side and is never committed."""
+    path = os.environ.get(
+        "SEALSMITH_SIGNING_KEY", os.path.join(root, "private", "issuer-key.json")
+    )
+    return signing.Keypair.load_or_create(path)
 
 # ---------------------------------------------------------------- scenarios
 # Each scenario: (code, expected_final_state). Expected PAID only for
@@ -218,10 +230,15 @@ def run_one(svc: VerificationService, data: dict, name: str, code: str, expected
 
 
 def main() -> None:
+    # Environment first: if this host cannot run the engine, say so in
+    # plain language and stop — never let a missing prerequisite be
+    # reported as 30 misjudged orders.
+    preflight.require_environment()
     root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     export_path = os.path.join(root, "results", "ledger-export.jsonl")
     svc = VerificationService(
-        clock=Clock(start=1_000_000.0), ledger_export_path=export_path
+        clock=Clock(start=1_000_000.0), ledger_export_path=export_path,
+        signer=_issuer_signer(root),
     )
     tasks = ["task_a_merge_intervals", "task_b_top_words", "task_c_rle_encode"]
     rows = []

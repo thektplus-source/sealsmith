@@ -1,0 +1,7 @@
+{
+  "issuer": "Sealsmith / The KT Solution",
+  "alg": "ECDSA-P256-SHA256",
+  "key_id": "23740b8a9b87645c",
+  "public_key": "04d07ffc1e974c9442aee6e0e8f1550be1716c8b238217a4194ced76e1f130ec9bc31590feb41f84867b4da3ea69c4e0457d28d292afbb5a4b5fad53cc3a51084f",
+  "curve": "P-256"
+}

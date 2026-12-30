@@ -106,6 +106,7 @@ class Order:
         self.verdict: bool | None = None      # latest verification verdict
         self.verdict_detail: dict | None = None
         self.verdict_manifest: dict | None = None  # latest evidence manifest (service-side)
+        self.receipt: dict | None = None  # latest signed submitter receipt (deliverable artifact)
         self.dispute: dict | None = None
         self.escrow_time: float | None = None
         self.expiry: float | None = None
@@ -251,6 +252,7 @@ class Order:
         self.verdict = None
         self.verdict_detail = None
         self.verdict_manifest = None
+        self.receipt = None
         self.provisional_at = None
         self.state = "SUBMITTED"
         self._log("resubmitted")

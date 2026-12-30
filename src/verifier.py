@@ -13,10 +13,12 @@ import hashlib
 import json
 import os
 import tempfile
+from datetime import datetime, timezone
 
-from . import runner
+from . import preflight, runner, signing
 from .manifest import build_verdict_manifest
 from .orders import Clock, InvalidTransition, Order, OrderRejected
+from .receipt import build_receipt, receipt_sha256
 from .vault import Vault
 
 _REQUIRED_FORM_FIELDS = {
@@ -88,16 +90,38 @@ class VerificationService:
         verifier_down: bool = False,
         hold_flag_path: str | None = None,
         ledger_export_path: str | None = None,
+        signer: signing.Keypair | None = None,
+        environment_check: bool = True,
     ) -> None:
         self.clock = clock or Clock()
         self.verifier_down = verifier_down
         self.hold_flag_path = hold_flag_path
         self.ledger_export_path = ledger_export_path
+        # Issuer signing key (service-side custody; the private key
+        # never ships in this repository). Without a signer, verdicts
+        # still work but no signed receipt is issued.
+        self.signer = signer
+        # Environment preflight gate: before the first sandbox
+        # execution, prove the host can actually run the engine, so a
+        # missing prerequisite is reported as an environment problem —
+        # never as a failed reference solution or a failed verdict.
+        self.environment_check = environment_check
+        self._environment_checked = False
         self.orders: dict[str, Order] = {}
         self._hidden_tests: dict[str, str] = {}   # service-side only, never leaves
         self._pinned_tests: dict[str, dict[str, str]] = {}  # intake-pinned test digests
         self._vault = Vault()
         self.ledger: list[dict] = []              # append-only, hash-chained record
+
+    # -- environment gate ---------------------------------------------------
+    def _require_environment(self) -> None:
+        """Run the preflight once per service instance, before the
+        first sandbox execution. Raises preflight.EnvironmentNotReady
+        — an environment refusal, recorded nowhere as a verdict or an
+        order rejection — when the host cannot run the engine."""
+        if self.environment_check and not self._environment_checked:
+            preflight.require_environment()
+            self._environment_checked = True
 
     # -- intake -----------------------------------------------------------
     def _validate_form(self, form: dict) -> None:
@@ -144,6 +168,7 @@ class VerificationService:
         received out-of-band, and the reference solution MUST pass the
         public tests in the sandbox — an order nobody can pass is refused."""
         self._validate_form(form)
+        self._require_environment()
         digest = hashlib.sha256(hidden_tests_code.encode("utf-8")).hexdigest()
         if digest != form["hidden_tests_sha256"]:
             raise OrderRejected("hidden tests hash mismatch — order basis is not fixed")
@@ -401,9 +426,10 @@ class VerificationService:
         )
         return passed, detail
 
-    def _record_manifest(self, order: Order, detail: dict) -> None:
+    def _record_manifest(self, order: Order, detail: dict) -> dict | None:
         """The evidence manifest joins the append-only ledger, service-side
-        only. It carries hashes and coverage, never test content."""
+        only. It carries hashes and coverage, never test content.
+        Returns the ledger entry written (the receipt links to it)."""
         manifest = detail.get("manifest")
         if manifest is not None:
             self._append_ledger(
@@ -414,10 +440,59 @@ class VerificationService:
                     "manifest": manifest,
                 }
             )
+            return self.ledger[-1]
+        return None
+
+    def _issue_receipt(self, order: Order, detail: dict, manifest_entry: dict | None) -> None:
+        """Issue the signed submitter receipt for the verdict just
+        recorded (README §7). The receipt is the deliverable artifact:
+        it goes to the submitter and can be verified offline against
+        the published issuer key. Its issuance is itself recorded in
+        the ledger (receipt id + hash — the receipt body travels with
+        the submitter, not in the service record). Without a configured
+        signing key no receipt is issued."""
+        if self.signer is None:
+            return
+        manifest = detail.get("manifest")
+        if manifest is None:
+            return
+        issued_at = datetime.fromtimestamp(
+            self.clock.now(), tz=timezone.utc
+        ).isoformat().replace("+00:00", "Z")
+        receipt = build_receipt(
+            manifest=manifest,
+            per_test=detail.get("per_test", []),
+            issued_at=issued_at,
+            signer=self.signer,
+            ledger_entry=manifest_entry,
+            opt_out=getattr(order, "opt_out", None),
+        )
+        order.receipt = receipt
+        self._append_ledger(
+            {
+                "order_id": order.id,
+                "t": self.clock.now(),
+                "kind": "receipt_issued",
+                "receipt_id": receipt["receipt_id"],
+                "receipt_sha256": receipt_sha256(receipt),
+            }
+        )
+
+    def supplier_receipt(self, order: Order) -> dict:
+        """The signed receipt for the order's latest verdict — the
+        artifact the submitter hands to third parties. Raises when no
+        receipt exists (e.g. no signing key configured)."""
+        if order.receipt is None:
+            raise ValueError(
+                f"{order.id}: no receipt issued (verdict pending, or no "
+                "issuer signing key configured on the service)"
+            )
+        return order.receipt
 
     def verify(self, order: Order) -> bool:
         if self.verifier_down:
             raise ServiceHalted("verifier is down (simulated)")
+        self._require_environment()
         self._check_hold(order)
         test_codes, executed = self._checked_test_codes(order)
         order.mark_verifying()
@@ -425,7 +500,8 @@ class VerificationService:
         passed, result = self._run_checked(order, code, test_codes, executed)
         order.record_verdict(passed, result)
         self._record(order, "verdict_pass" if passed else "verdict_fail")
-        self._record_manifest(order, result)
+        manifest_entry = self._record_manifest(order, result)
+        self._issue_receipt(order, result, manifest_entry)
         return passed
 
     def file_dispute(self, order: Order, by: str, grounds: str) -> None:
@@ -436,13 +512,15 @@ class VerificationService:
         """Deterministic re-verification decides the dispute. Counts
         toward the per-order verification-run cap (oracle defence)."""
         order._require("DISPUTED")
+        self._require_environment()
         self._check_hold(order)
         test_codes, executed = self._checked_test_codes(order)
         code = self._vault.open_for_service(order.id).decode("utf-8")
         passed, result = self._run_checked(order, code, test_codes, executed)
         order.resolve_dispute_with_verdict(passed, result)
         self._record(order, "dispute_resolved")
-        self._record_manifest(order, result)
+        manifest_entry = self._record_manifest(order, result)
+        self._issue_receipt(order, result, manifest_entry)
         return passed
 
     def pay(self, order: Order) -> str:

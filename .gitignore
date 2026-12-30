@@ -7,3 +7,6 @@ results/
 
 # Private layer — never part of the public release
 private/
+
+# Issuer signing keys — private custody only, never commit a private key
+*issuer-key.json

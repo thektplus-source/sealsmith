@@ -80,7 +80,14 @@ a written evidence trail.
    machine-readable **receipt** (format `sealsmith-receipt/0.1`): the
    suite hash, per-layer case counts, the checks that were not run,
    and any opt-out in effect — so a verdict's provenance can be
-   audited without opening the service-side record.
+   audited without opening the service-side record. The receipt is
+   **signed by the issuer** (ECDSA P-256, key id in
+   `keys/issuer-public.json`): anyone can verify offline that the
+   receipt is genuine, unaltered, and anchored in the service's
+   hash-chained ledger — `python3 scripts/verify_receipt.py
+   RECEIPT.json [--ledger LEDGER.jsonl]`. (The signing code shipped
+   on 2026-12-30; before that the receipt existed only in this
+   paragraph — stated plainly, like everything else here.)
 8. **Dispute window before payout.** Payout is blocked while the
    dispute window is open or a dispute is live, happens at most once
    per order, and a dispute is settled by deterministic re-verification
@@ -113,7 +120,7 @@ Numbers below are from running this exact repository — not projections.
 
 | Check | Result | Premises |
 |---|---|---|
-| Test suite | **53/53 passing** | `python3 -m unittest discover -s tests` on a Linux VM (bubblewrap available), 2026-12-25 |
+| Test suite | **64/64 passing** | `python3 -m unittest discover -s tests` on a Linux VM (bubblewrap available), 2026-12-30 (53 at the 2026-12-25 measurement; +11 for receipts, signing, and the environment preflight) |
 | Extended suite (service-side) | **80/80 passing** | The private companion suite held service-side — hardening, scenarios/red-team, and the red-exposure pack — run on the same VM, 2026-12-25. Not shipped in this repository. |
 | Mock order run | **30 orders, 0 misjudged** | 3 demo tasks × 10 scripted scenarios (correct, slow-correct, empty, comment-only, plausible garbage, hardcoded-to-public-tests, partial, syntax error, infinite loop, network cheat). Expected PAID only for the two correct scenarios. Average verification wall time 3.1 s/order on the same VM, double-run included. Reproduce: `python3 scripts/run_mock_orders.py` |
 | Field check | **1 real open-source project checked in 235 s** | Engagement record (not reproducible from this tree): on 2026-12-23 this verifier was run against one real open-source project (name withheld) as a pre-release check. Engagement result: *conditional pass* — the per-check verdicts and the gating conditions are recorded in the evidence manifest. Single engagement, code-task scope; not a benchmark. |
@@ -130,9 +137,18 @@ limits in `src/runner.py`).
 ```bash
 git clone https://github.com/thektplus-source/sealsmith.git
 cd sealsmith
-python3 -m unittest discover -s tests     # 53 tests
+python3 scripts/check_env.py              # preflight: can this host run the engine at all?
+python3 -m unittest discover -s tests     # 64 tests
 python3 scripts/run_mock_orders.py        # 30 mock orders, full lifecycle
 ```
+
+Run the preflight first on any new host. If bubblewrap or the
+namespace tools are missing, the sandbox cannot start and every run
+would come back "crashed" — the preflight says exactly what is
+missing and how to fix it, in plain language, instead of letting an
+environment problem masquerade as broken code. The service itself
+runs the same check before its first execution and refuses to start
+(EnvironmentNotReady) rather than issuing a verdict it cannot back.
 
 No telemetry. Sealsmith makes no network calls and phones nothing home.
 
@@ -140,15 +156,19 @@ No telemetry. Sealsmith makes no network calls and phones nothing home.
 
 ```
 src/          the service: orders (mock lifecycle), vault, runner
-              (two-sandbox isolation), verifier, verdict manifest
+              (two-sandbox isolation), verifier, verdict manifest,
+              signed receipts, issuer signing, environment preflight
 docs/         what a verdict means: scope, responsibility, limits
 tasks/        three sample tasks: spec + public tests
 demo_tasks/   sample hidden suites + reference solutions (demo only —
               production suites are held service-side, never shipped)
 tests/        launch gates, adversarial hardening (T1–T7), manifest &
-              intake tests
+              intake tests, receipt & preflight tests
 schema/       the order form as JSON Schema
-scripts/      the 30-order mock run
+scripts/      the 30-order mock run, the environment preflight, and
+              the offline receipt verifier
+keys/         the issuer public key (the private key is held
+              service-side and never ships)
 ```
 
 ## What is not in this release
@@ -161,6 +181,10 @@ Open core, stated plainly:
 - **Production task suites.** Real hidden test suites and reference
   solutions are per-order assets held service-side. The ones in
   `demo_tasks/` are samples written for this repository.
+- **The issuer signing key.** Receipts are signed service-side; only
+  the public key (`keys/issuer-public.json`) and the verification
+  code ship here. Lose the private key and past receipts still verify
+  — but no new receipt can be issued under that key id.
 
 ## License
 
