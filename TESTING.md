@@ -163,6 +163,44 @@ each ship a spec and public tests in exactly this shape — implementing
 one of them is a complete first submission, and the verdict comes back
 the same way as for any other deliverable.
 
+### Bring your own task — the self-service package (added 2026-12-30)
+
+Your own task runs through the same intake as a sample task. Assemble
+**one directory** with five files:
+
+```
+spec.md          the requirements (first line = the task title)
+public_tests.py  the tests the submitter may see
+hidden_tests.py  the grading suite — only its SHA-256 enters the order
+reference.py     a solution that must pass the public tests
+task.json        {"entry_point": "<function name>"}
+```
+
+`task.json` may also override `title`, `runtime`, `submit_window_s`,
+`verify_allowance_s`, `dispute_window_s`, and `mock_price_usd`;
+identity fields (the suite hashes, the task id) are computed from the
+files and cannot be declared. The entry point must be a top-level
+function in `reference.py` — intake checks this, and checks that the
+reference passes the public tests, **before** any order exists. A
+package that fails these checks is refused with the reason named
+(which file, what to fix); a refusal is not a verdict.
+
+Run it locally, end to end:
+
+```bash
+python3 scripts/run_submission.py PACKAGE_DIR SUBMISSION.py \
+    [--receipt-out RECEIPT.json] [--ledger LEDGER.jsonl] \
+    [--signer-key PATH]
+```
+
+Exit codes: `0` = verdict PASS, `1` = verdict FAIL, `2` = refused
+before a verdict (bad package, intake refusal, environment not
+ready). With an issuer signing key configured, the run also issues
+the signed receipt (see "How the verdict comes back"). In production
+the hidden suite and reference are held service-side and delivered
+out-of-band; the package format is the same, only the custody
+differs.
+
 ## How the verdict comes back
 
 The verdict returns **on the same channel you came in on** (thread
