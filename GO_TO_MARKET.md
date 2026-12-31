@@ -44,6 +44,34 @@ Personalized outreach sequence:
 
 Do not send bulk unsolicited messages. Do not claim a customer result without permission. Do not send any outreach until the recipient list and sending account are approved by the operator.
 
+## Initial prospect shortlist — research leads, not customers
+
+These are research leads selected because their public descriptions indicate active AI coding-agent workflows. Fit is provisional; none is represented as a customer or as having expressed interest.
+
+| Prospect | Public signal | Initial fit hypothesis | Qualification risk | Source |
+|---|---|---|---|---|
+| Vorflux | YC describes an AI coding agent that implements, reviews, tests, and opens PRs. | Could use a separate acceptance check and portable evidence on generated code. | Likely has in-house QA and broader browser testing; confirm whether its workflow emits standalone Python functions. | https://www.ycombinator.com/companies/industry/developer-tools |
+| Boxes.dev | Public profile describes cloud environments for Claude Code and Codex agents. | Operators running many agents may value a framework-independent verifier for small Python deliverables. | Infrastructure provider, not necessarily a buyer of external verification. | https://svpost.com/articles/top-devtech-startups-yc-f26/ |
+| Tembo | Public product description says it orchestrates coding agents across Slack, Linear, GitHub, and multiple coding tools. | Potential integration/partner or internal user of deterministic acceptance checks. | Multi-repo tasks exceed Sealsmith's current single-function scope. | https://www.tembo.io/blog/top-coding-agent-tools |
+| Plover Labs | YC describes deterministic verifiers and merge gates for agent-written code. | Useful discovery interview about the evidence/acceptance problem and potential integration boundary. | Directly adjacent competitor; not a first sales target unless a specific unmet need is confirmed. | https://www.ycombinator.com/companies/industry/developer-tools |
+| Graphide | YC describes CI acceleration for teams shipping with coding agents. | Potential channel or integration conversation around CI handoff. | CI performance is not Sealsmith's core product; verify buyer overlap before outreach. | https://www.ycombinator.com/companies/industry/developer-tools/san-francisco-bay-area |
+
+### First outreach priority
+Start with **Vorflux and Boxes.dev** as discovery conversations, then **Tembo** as a possible integration/partner conversation. Keep Plover Labs in competitor intelligence, not the sales pipeline. Do not count any of these as qualified opportunities until a named buyer confirms the problem and the supported deliverable shape.
+
+### First-touch email — draft only
+Subject: A separate acceptance check for coding-agent output
+
+Hi [Name],
+
+I saw that [specific, verified detail about their agent workflow]. Sealsmith is building a narrow, independent verification step for AI-generated Python functions: fixed requirements and tests go in, the function is run twice in isolated sandboxes, and the result comes back with a signed receipt showing what passed and what was not verified.
+
+We're looking for a small number of operator teams to pressure-test this workflow. Would a 20-minute conversation about how you currently accept agent-generated code be useful? If the use case fits the current single-function Python scope, I can offer one free pilot verification.
+
+Best,
+[Sender]
+The KT Solution
+
 ## Conversion and readiness gates
 Before accepting money:
 - replace mock payment state with a tested payment processor;
