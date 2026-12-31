@@ -46,8 +46,9 @@ a written evidence trail.
    answers function calls over a unix socket; it never sees the tests.
    Sandbox B owns the tests and never imports the submission — calls
    cross the boundary through an RPC proxy. Both run under bubblewrap:
-   a read-only bind of the host rootfs (system files stay readable;
-   user-data trees are hidden), an isolated network namespace with no
+   an allowlist rootfs containing only the runtime tree (`/usr`,
+   read-only) — every other host tree, `/etc` included, does not
+   exist inside the sandbox — an isolated network namespace with no
    interfaces (no network access), a fresh `/proc` for each sandbox's
    own pid namespace, non-root uid, `prlimit` CPU/memory/file/process
    caps.

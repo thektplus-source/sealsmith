@@ -11,6 +11,19 @@ vulnerability** button on this repository's Security tab (GitHub private
 vulnerability reporting). Do not open a public issue for a suspected
 sandbox escape or an evidence-manifest forgery.
 
+## Isolation model
+
+Untrusted code runs in two bubblewrap sandboxes (see `src/runner.py`)
+whose root filesystem is built from an allowlist: the only host tree
+present is `/usr`, bound read-only, alongside the merged-usr symlinks,
+a generated `/proc` and `/dev`, an empty `/tmp`, and the per-run job
+and socket directories. `/etc`, home directories, the repository
+checkout, and the issuer keys are not hidden behind permissions —
+they do not exist inside the sandbox. A default-allow seccomp
+deny list, `prlimit` resource caps, a non-root uid, and a network
+namespace with no interfaces complete the boundary. Regression tests
+for the allowlist live in `tests/test_fs_allowlist.py`.
+
 ## Scope
 
 In scope: the runner and sandbox isolation in `src/`, the evidence

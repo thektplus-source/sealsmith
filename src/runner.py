@@ -14,10 +14,14 @@ Architecture (hardened after adversarial review):
                           module named ``submission`` forwards each call
                           into sandbox A.
 
-  Each sandbox: bubblewrap with read-only rootfs, tmpfs over every
-  user-data tree (/home, /root, /tmp, /opt, /srv, /mnt, /media, /var),
-  a private network namespace with no interfaces (`unshare -n`), a
-  fresh pid/ipc/uts namespace, a minimal scrubbed environment, and a
+  Each sandbox: bubblewrap with an ALLOWLIST rootfs — a fresh root
+  containing only the runtime tree (/usr, read-only), the merged-usr
+  symlinks, a generated /proc and /dev, an empty /tmp, and the /job
+  and /sock binds. Every other host tree (/etc, /home, /var, the
+  workspace, …) does not exist inside the sandbox at all, so there
+  is nothing outside the list to enumerate or read. Plus a private
+  network namespace with no interfaces (`unshare -n`), a fresh
+  pid/ipc/uts namespace, a minimal scrubbed environment, and a
   privilege drop to uid/gid 65534 (nobody) via setpriv. prlimit applies
   RLIMIT_CPU / RLIMIT_AS / RLIMIT_FSIZE / RLIMIT_NOFILE / RLIMIT_NPROC —
   NPROC is enforced now that the code no longer runs as uid 0.
@@ -31,8 +35,13 @@ Architecture (hardened after adversarial review):
   expected values cannot leak through failure feedback.
 
 Honest limits (still true after this hardening):
-  * System files under /usr, /etc, /lib stay world-readable (read-only)
-    — they are public system data, not secrets. All user data is hidden.
+  * The only host tree inside the sandbox is /usr (the Python runtime:
+    interpreter, standard library, shared libraries), bound read-only.
+    Its contents are public system data — nothing secret may ever be
+    placed under /usr. /etc is deliberately absent: account databases,
+    host configuration, and any secret stored there are unreachable,
+    as is every other non-allowlisted path (home directories, the
+    repository checkout, the issuer keys).
   * RLIMIT_NPROC is a per-real-uid budget shared by both sandboxes
     (both run as uid 65534); it caps a fork bomb at the configured
     count instead of isolating per-sandbox counts. No cgroup limits.
@@ -59,6 +68,7 @@ import os
 import shutil
 import signal
 import subprocess
+import sys
 import tempfile
 import time
 
@@ -68,7 +78,16 @@ _DRIVER_SRC = os.path.join(_SRC_DIR, "_driver.py")
 
 _SANDBOX_UID = 65534
 _MINIMAL_ENV = (("PATH", "/usr/local/bin:/usr/bin:/bin"), ("LANG", "C.UTF-8"))
-_HIDDEN_TREES = ("/home", "/root", "/tmp", "/opt", "/srv", "/mnt", "/media", "/var")
+# Allowlist rootfs: the only host trees bound into a sandbox are the
+# runtime trees below (read-only). _ROOT_LINKS names the merged-usr
+# top-level entries, recreated as symlinks (or read-only binds on a
+# host that keeps them as real directories). If the host interpreter
+# lives under /usr/local, that tree joins the runtime list — the only
+# addition ever made, and only because the interpreter requires it.
+_RUNTIME_TREES = ["/usr"]
+if sys.executable.startswith("/usr/local/"):
+    _RUNTIME_TREES.append("/usr/local")
+_ROOT_LINKS = ("bin", "sbin", "lib", "lib32", "lib64", "libx32")
 _NPROC = 64
 _FSIZE_MB = 10
 
@@ -209,6 +228,23 @@ def _expected_test_ids(test_codes: list[str]) -> set[str]:
     return ids
 
 
+def _rootfs_args() -> list[str]:
+    """bwrap arguments building the allowlist rootfs. Anything not
+    listed here — /etc, /home, /var, the workspace, the issuer keys —
+    does not exist inside the sandbox."""
+    args: list[str] = []
+    for tree in _RUNTIME_TREES:
+        if os.path.isdir(tree):
+            args += ["--ro-bind", tree, tree]
+    for name in _ROOT_LINKS:
+        path = "/" + name
+        if os.path.islink(path):
+            args += ["--symlink", os.readlink(path), path]
+        elif os.path.isdir(path):
+            args += ["--ro-bind", path, path]
+    return args
+
+
 def _sandbox_cmd(
     jobdir: str,
     sockdir: str,
@@ -224,17 +260,18 @@ def _sandbox_cmd(
         "bwrap",
         "--unshare-pid", "--unshare-ipc", "--unshare-uts",
         "--hostname", "sealsmith-sandbox",
-        "--bind", "/", "/",
     ]
-    for tree in _HIDDEN_TREES:
-        if os.path.isdir(tree):
-            cmd += ["--tmpfs", tree]
+    cmd += _rootfs_args()
     cmd += [
-        # Fresh procfs for the new pid namespace. Without this, the
-        # host /proc stays visible through the root bind and sandbox A
-        # could read sandbox B's files via /proc/<pid>/root — leaking
-        # the hidden tests. (Found by external review, 2026-12-23;
-        # covered by test T8 in tests/test_hardening.py.)
+        # An empty /tmp: TMPDIR points at /job anyway, but stdlib code
+        # that falls back to /tmp gets a scratch dir holding nothing.
+        "--tmpfs", "/tmp",
+        # Fresh procfs scoped to the new pid namespace, so /proc shows
+        # only the sandbox's own processes and /proc/<pid>/root leads
+        # back into this same allowlist root — never the host's, and
+        # never the sibling sandbox's. (The host-/proc variant of this
+        # leak was found by external review, 2026-12-23; covered by
+        # test T8 in tests/test_hardening.py.)
         "--proc", "/proc",
         "--dev", "/dev",
         "--dir", "/job", "--bind", jobdir, "/job",
