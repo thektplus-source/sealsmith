@@ -1,0 +1,58 @@
+{
+  "receipt_version": "sealsmith-receipt/0.1",
+  "receipt_id": "sr_4966b9355bef3bc4cedb",
+  "issued_at": "2026-12-30T14:35:01.709784Z",
+  "issuer": "Sealsmith / The KT Solution",
+  "issuer_key_id": "23740b8a9b87645c",
+  "order_id": "mock-order-0001",
+  "task_id": "task_x_expand_runs",
+  "run_index": 1,
+  "verdict": "PASS",
+  "submission": {
+    "sha256": "5f345ea23dc03dcfcbd28915df3b73cd53f603400ae3cae87188c8f76eec8e39"
+  },
+  "suite": {
+    "public_tests_sha256": "6ff8476a4f10ecc59ea0c06fdd272173a8bf93c72a8f955367366d3e290f459b",
+    "hidden_tests_sha256": "c36461f6d0474e77afcbbc165767c14a93c08770739f983068858a6e1f053db5",
+    "layers": {
+      "public": {
+        "cases": 6,
+        "passed": 6,
+        "failed": 0,
+        "errors": 0
+      },
+      "hidden": {
+        "cases": 8,
+        "passed": 8,
+        "failed": 0,
+        "errors": 0
+      }
+    },
+    "total_cases": 14
+  },
+  "determinism": {
+    "executions": 2,
+    "runs_agreed": true
+  },
+  "environment": {
+    "sandbox": "bubblewrap (host kernel, no container image)",
+    "image_digest": null,
+    "platform": "Linux-7.0.0-58-generic-x86_64-with-glibc2.39",
+    "python_implementation": "CPython",
+    "python_version": "3.12.3"
+  },
+  "not_run": [
+    "everything outside the submitted entry point and the two fixed suites"
+  ],
+  "opt_out": null,
+  "manifest_sha256": "cf6bc155d281809f0bc870d9cafb3b240f7c2784f27b669627519fad23a4f313",
+  "ledger": {
+    "entry_record_hash": "1bec895cec61e2fe89993c1641c6dff50cc2ec1a39628b7255bad9033d791f4c",
+    "entry_prev_hash": "84cafbf5b18a92054a5d02a00028a0bf0b3cc95647c2388d700b8de754cb04fd"
+  },
+  "signature": {
+    "alg": "ECDSA-P256-SHA256",
+    "key_id": "23740b8a9b87645c",
+    "value": "c82bc205ef80f0846f7fdbaa922a45c4d25bfc12506f6b6e6e463fd4c21e249907f719fe0ebad60a1f9dca5bc203ee99f0d50c4b6aef768473e17ad447652b5f"
+  }
+}

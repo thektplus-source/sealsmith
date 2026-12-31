@@ -114,6 +114,25 @@ inside that scope — the evidence manifest is the record that proves it
 did. The full boundary is stated in
 [docs/verdict-scope.md](docs/verdict-scope.md).
 
+## Worked example — re-run two real verdicts
+
+[examples/expand_runs/](examples/expand_runs/) carries the complete
+record behind two issued verdicts on one sample task: the task
+package, a correct submission (PASS, 14/14, receipt
+`sr_4966b9355bef3bc4cedb`), and a defective one that passed all 6
+public checks but failed 6 of 8 hidden ones (FAIL, receipt
+`sr_a4d1d41bb1851809ed83`) — including which hidden checks caught it
+and the failure mode each one exposed. Both receipts verify offline
+against the ledger export included there, and both verdicts
+reproduce locally:
+
+```bash
+python3 scripts/verify_receipt.py examples/expand_runs/receipt_pass.json \
+    --ledger examples/expand_runs/ledger-export.jsonl
+python3 scripts/run_submission.py examples/expand_runs/task \
+    examples/expand_runs/submission_defective.py   # verdict: FAIL
+```
+
 ## Join the external test round
 
 Sealsmith is running a first external test round for agent-built
@@ -182,6 +201,8 @@ scripts/      the 30-order mock run, the self-service submission
               verifier, and the transparency-log builder + verifier
 keys/         the issuer public key (the private key is held
               service-side and never ships)
+examples/     one fully re-runnable worked example: task package,
+              two submissions, two signed receipts, ledger export
 ```
 
 ## What is not in this release
