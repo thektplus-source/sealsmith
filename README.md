@@ -160,7 +160,7 @@ Numbers below are from running this exact repository — not projections.
 
 | Check | Result | Premises |
 |---|---|---|
-| Test suite | **86/86 passing** | `python3 -m unittest discover -s tests` on a Linux VM (bubblewrap available), 2026-12-30 (53 at the 2026-12-25 measurement; +11 for receipts, signing, and the environment preflight; +12 for the self-service task-package path; +10 for the transparency log) |
+| Test suite | **88/88 passing** | `python3 -m unittest discover -s tests` on a Linux VM (bubblewrap available), 2026-12-31 (53 at the 2026-12-25 measurement; +11 for receipts, signing, and the environment preflight; +12 for the self-service task-package path; +10 for the transparency log; +2 for the sandbox filesystem allowlist) |
 | Extended suite (service-side) | **80/80 passing** | The private companion suite held service-side — hardening, scenarios/red-team, and the red-exposure pack — run on the same VM, 2026-12-25. Not shipped in this repository. |
 | Mock order run | **30 orders, 0 misjudged** | 3 demo tasks × 10 scripted scenarios (correct, slow-correct, empty, comment-only, plausible garbage, hardcoded-to-public-tests, partial, syntax error, infinite loop, network cheat). Expected PAID only for the two correct scenarios. Average verification wall time 3.1 s/order on the same VM, double-run included. Reproduce: `python3 scripts/run_mock_orders.py` |
 | Field check | **1 real open-source project checked in 235 s** | Engagement record (not reproducible from this tree): on 2026-12-23 this verifier was run against one real open-source project (name withheld) as a pre-release check. Engagement result: *conditional pass* — the per-check verdicts and the gating conditions are recorded in the evidence manifest. Single engagement, code-task scope; not a benchmark. |
@@ -178,7 +178,7 @@ limits in `src/runner.py`).
 git clone https://github.com/thektplus-source/sealsmith.git
 cd sealsmith
 python3 scripts/check_env.py              # preflight: can this host run the engine at all?
-python3 -m unittest discover -s tests     # 86 tests
+python3 -m unittest discover -s tests     # 88 tests
 python3 scripts/run_mock_orders.py        # 30 mock orders, full lifecycle
 python3 scripts/run_submission.py PACKAGE_DIR SUBMISSION.py   # your own task package (TESTING.md)
 ```
