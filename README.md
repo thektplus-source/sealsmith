@@ -2,7 +2,7 @@
 
 **Your AI says it's done. Make it prove it.**
 
-The evidence layer for AI-generated work: fixed-scope verification, auditable verdicts, signed receipts, and a public transparency log.
+The evidence layer for AI-generated work: fixed-scope verification, auditable verdicts, signed receipts, and a transparency log — the builder and offline verifier ship in this repository; a publicly hosted log is not yet established.
 
 Sealsmith is a deterministic verification service for AI-produced code
 deliverables. A client fixes a task — requirements, public tests, and the

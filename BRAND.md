@@ -55,7 +55,7 @@ Scope note adjacent to CTA: Currently supports one Python function in one file w
 - **Plus:** generated edge cases, five-run determinism checks, and spec-coverage map.
 - **Red:** input-level adversarial probing for a single function; not a penetration test.
 - **Receipt:** signed machine-readable record of a verdict.
-- **Transparency log:** append-only public metadata chain.
+- **Transparency log:** append-only metadata chain. The builder and offline verifier ship in this repository; public hosting is not yet established.
 
 ## Proof rules
 - Keep mock-payment limitations visible until real payment processing exists.
