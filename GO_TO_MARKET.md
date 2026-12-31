@@ -11,7 +11,9 @@ Trigger: repeated code review burden, hidden edge cases, agent-generated deliver
 Do not target regulated high-assurance certification buyers until product scope, controls, and legal review support those claims.
 
 ## Offer
-**Founding operator pilot:** a free, scoped verification of one eligible deliverable, followed by a 30-minute feedback call. If the buyer wants ongoing checks, offer the published Verify ($29/month) or Plus ($79/month) subscription terms. Do not charge while payment remains mock state. Do not promise SLA, production vault, or unsupported language/project coverage.
+**Free research pilot:** one scoped verification of an eligible deliverable, followed by a 30-minute feedback call, under the existing public test-round terms. This is not a paid contract.
+
+**Separate paid integration pilot (proposed, not yet purchasable):** $750–$1,500 one-time for one workflow, a custom task pack, receipt handoff, and a CI proof-of-concept. It requires a new written scope, affirmative buyer approval, production billing/invoicing, and security/data-handling readiness. Do not charge while payment remains mock state. For ongoing use, the published operator tiers are Verify ($29/month), Plus ($79/month), and Red ($199/month), subject to the same production billing gate. Do not promise SLA, production vault, or unsupported language/project coverage.
 
 ## Funnel
 1. Awareness: a concrete failure case showing public tests pass while hidden boundary tests fail.
