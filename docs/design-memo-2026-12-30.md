@@ -1,19 +1,15 @@
 # Design memo — receipt trust layer, next steps (2026-12-30)
 
-Status: **memo only — none of this is built.** Recorded when the
-signed receipt (`sealsmith-receipt/0.1`, `src/receipt.py`) and the
-environment preflight (`src/preflight.py`) shipped, so the follow-on
-designs from the 2026-12-30 reviews have a home that is not a promise.
+Status: **partially superseded (2026-12-31).** The receipt (`sealsmith-receipt/0.1`), environment preflight, transparency-log builder, and offline transparency verifier are now implemented in the repository. This memo remains current for the operational/publication gaps below: the repository does not establish that a log is hosted publicly, that chain heads are independently anchored, or that revocation states and dual-authority countersignatures are implemented.
 
 ## 1. Verdict Transparency Log (design U1)
 
 Every issued receipt's metadata (receipt id, submission hash, suite
-hash, verdict, issued-at) is already recorded in the service's
-hash-chained ledger (`receipt_issued` entries carry receipt id +
-receipt hash; verdict manifests carry the rest). The remaining work
-is exposure, not new machinery:
+hash, verdict, issued-at) can be built into a metadata-only log from
+a service ledger export using `scripts/build_transparency_log.py`.
+The remaining operational work is:
 
-- a public, append-only view of receipt metadata (metadata only —
+- hosting and publication of an append-only view of receipt metadata (metadata only —
   no code, no inputs, no identities; the SealLedger data terms,
   opt-out, and suppression list apply; nothing retroactive);
 - an inclusion proof per receipt: the receipt's `ledger` link plus
