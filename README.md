@@ -1,6 +1,8 @@
 # Sealsmith
 
-**AI writes the code now. Who checks its work?**
+**Your AI says it's done. Make it prove it.**
+
+The evidence layer for AI-generated work: fixed-scope verification, auditable verdicts, signed receipts, and a public transparency log.
 
 Sealsmith is a deterministic verification service for AI-produced code
 deliverables. A client fixes a task — requirements, public tests, and the
@@ -19,6 +21,13 @@ fail come only from test execution.
 **External test round is open.** Start with [TESTING.md](TESTING.md) — how to register, submit, and read a verdict.
 
 ---
+
+## Brand, benchmark, and launch
+
+- [Brand system and messaging](BRAND.md)
+- [Public benchmark protocol](BENCHMARK.md) — protocol only; no comparative results are claimed yet
+- [Developer acquisition and first-customer plan](GO_TO_MARKET.md)
+- [Competitor monitoring framework](COMPETITOR_MONITORING.md)
 
 ## Why a separate lane
 
