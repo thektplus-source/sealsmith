@@ -27,6 +27,7 @@ fail come only from test execution.
 - [Brand system and messaging](BRAND.md)
 - [Public benchmark protocol](BENCHMARK.md) — protocol only; no comparative results are claimed yet
 - [Developer acquisition and first-customer plan](GO_TO_MARKET.md)
+- [Proposed paid integration pilot](SALES_PILOT.md) — not purchasable until billing and operational readiness gates are met
 - [Competitor monitoring framework](COMPETITOR_MONITORING.md)
 
 ## Why a separate lane
